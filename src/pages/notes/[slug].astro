@@ -1,0 +1,24 @@
+---
+import { getCollection, render } from "astro:content";
+import PostLayout from "../../layouts/PostLayout.astro";
+
+export async function getStaticPaths() {
+  const notes = (await getCollection("notes")).filter((item) => !item.data.draft);
+  return notes.map((note) => ({
+    params: { slug: note.slug },
+    props: { note }
+  }));
+}
+
+const { note } = Astro.props;
+const { Content } = await render(note);
+---
+
+<PostLayout
+  title={note.data.title}
+  description={note.data.description}
+  category={note.data.subject}
+  tags={note.data.tags}
+>
+  <Content />
+</PostLayout>
