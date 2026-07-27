@@ -1,0 +1,27 @@
+---
+import { getCollection, render } from "astro:content";
+import PostLayout from "../../layouts/PostLayout.astro";
+
+export async function getStaticPaths() {
+  const items = (await getCollection("gated")).filter((item) => !item.data.draft);
+  return items.map((item) => ({
+    params: { slug: item.slug },
+    props: { item }
+  }));
+}
+
+const { item } = Astro.props;
+const { Content } = await render(item);
+---
+
+<PostLayout
+  title={item.data.title}
+  description={item.data.description}
+  category="精选"
+  tags={item.data.tags}
+  noindex
+>
+  <div data-pagefind-ignore>
+    <Content />
+  </div>
+</PostLayout>
