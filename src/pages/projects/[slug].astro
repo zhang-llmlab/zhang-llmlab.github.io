@@ -19,6 +19,9 @@ const { Content } = await render(project);
   description={project.data.description}
   category={project.data.category}
   tags={project.data.tags}
+  noindex
 >
-  <Content />
+  <div data-pagefind-ignore>
+    <Content />
+  </div>
 </PostLayout>

@@ -26,13 +26,14 @@ interface Props {
   headings?: MarkdownHeading[];
   toc?: boolean | "inline";
   body?: string;
+  noindex?: boolean;
 }
 
 const {
   title, description, pubDate, tags = [], category = "未分类",
   series, seriesOrder, seriesItems = [], currentSlug,
   prevInSeries, nextInSeries, showComments = true,
-  headings = [], toc = true, body = ""
+  headings = [], toc = true, body = "", noindex = false
 } = Astro.props;
 
 const tocHeadings = headings.filter((h) => h.depth >= 1 && h.depth <= 5 && h.slug);
@@ -53,7 +54,7 @@ function fmtYmd(d?: Date) {
 }
 ---
 
-<BaseLayout title={title} description={description}>
+<BaseLayout title={title} description={description} noindex={noindex}>
   <article class="post">
     <header class="post-header">
       <p class="post-header__meta">

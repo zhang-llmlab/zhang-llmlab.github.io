@@ -141,7 +141,7 @@ const searchIndexUrl = `${base}search-index.json`;
         a.className = "search-fallback-link card";
         var span = document.createElement("span");
         span.className = "search-fallback-kind";
-        span.textContent = it.kind === "post" ? "文章" : "项目";
+        span.textContent = it.kind === "post" ? "文章" : "笔记";
         var h = document.createElement("strong");
         h.className = "search-fallback-title";
         h.textContent = it.title;

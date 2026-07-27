@@ -14,12 +14,14 @@ interface Props {
   description?: string;
   /** 全宽页面：不包裹 .container，由页面自行布局（如首页全屏头图） */
   fullWidth?: boolean;
+  noindex?: boolean;
 }
 
 const {
   title = SITE.title,
   description = SITE.description,
-  fullWidth = false
+  fullWidth = false,
+  noindex = false
 } = Astro.props;
 
 const sidebarData = fullWidth
@@ -32,6 +34,7 @@ const sidebarData = fullWidth
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
+    {noindex && <meta name="robots" content="noindex,nofollow" />}
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta property="og:title" content={title} />

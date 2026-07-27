@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && pagefind --site dist --output-subdir pagefind",
+    "build": "astro build && pagefind --site dist --output-subdir pagefind && node scripts/check-index-isolation.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },
