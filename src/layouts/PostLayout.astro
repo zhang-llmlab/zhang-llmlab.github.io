@@ -55,7 +55,7 @@ function fmtYmd(d?: Date) {
 ---
 
 <BaseLayout title={title} description={description} noindex={noindex}>
-  <article class="post">
+  <article class="post" {...(noindex ? { "data-pagefind-ignore": "" } : {})}>
     <header class="post-header">
       <p class="post-header__meta">
         {pubDate && <><time datetime={pubDate.toISOString()}>{fmtYmd(pubDate)}</time><span class="dot">·</span></>}

@@ -87,7 +87,7 @@ const sidebarData = fullWidth
     </script>
     <ViewTransitions />
   </head>
-  <body class:list={[{ "is-full-width": fullWidth }]}>
+  <body class:list={[{ "is-full-width": fullWidth }]} {...(noindex ? { "data-pagefind-ignore": "" } : {})}>
     <ThemeToggle />
     {
       fullWidth ? (
