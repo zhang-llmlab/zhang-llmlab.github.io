@@ -68,4 +68,36 @@ const projects = defineCollection({
   })
 });
 
-export const collections = { posts, projects };
+const NOTE_SUBJECTS = [
+  "机器学习",
+  "深度学习",
+  "系统",
+  "工具",
+  "数学",
+  "其他"
+] as const;
+
+const notes = defineCollection({
+  type: "content",
+  schema: z.object({
+    title: z.string(),
+    description: z.string().optional(),
+    pubDate: z.coerce.date(),
+    subject: z.enum(NOTE_SUBJECTS),
+    tags: z.array(z.string()).default([]),
+    draft: z.boolean().default(false)
+  })
+});
+
+const gated = defineCollection({
+  type: "content",
+  schema: z.object({
+    title: z.string(),
+    description: z.string().optional(),
+    pubDate: z.coerce.date(),
+    tags: z.array(z.string()).default([]),
+    draft: z.boolean().default(false)
+  })
+});
+
+export const collections = { posts, projects, notes, gated };

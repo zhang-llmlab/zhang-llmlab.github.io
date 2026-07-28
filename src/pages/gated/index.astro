@@ -1,0 +1,66 @@
+---
+import { getCollection } from "astro:content";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+const items = (await getCollection("gated"))
+  .filter((item) => !item.data.draft)
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+---
+
+<BaseLayout title="精选 | zhang-llmlab" description="需要密码访问的半公开内容。" noindex>
+  <div data-pagefind-ignore>
+    <h1 class="page-title">精选</h1>
+    <p class="page-meta">此区域内容需要密码，进入后可完整阅读。</p>
+
+    <div class="notes-list">
+      {items.map((item) => (
+        <a class="note-item" href={`/gated/${item.slug}/`}>
+          <div class="note-item__title">{item.data.title}</div>
+          {item.data.description && <p class="note-item__desc">{item.data.description}</p>}
+        </a>
+      ))}
+      {items.length === 0 && <p class="empty-state">还没有已发布的内容。</p>}
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .page-meta {
+    margin: 0 0 var(--sp-4);
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+    color: var(--ink-mute);
+  }
+  .notes-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    margin-top: var(--sp-4);
+  }
+  .note-item {
+    display: block;
+    padding: var(--sp-3) 0;
+    border-top: 1px solid var(--line);
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .note-item:first-child {
+    border-top: none;
+  }
+  .note-item__title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+  }
+  .note-item__desc {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: 0.94rem;
+  }
+  .empty-state {
+    margin: var(--sp-6) 0;
+    font-size: var(--fs-sm);
+    color: var(--ink-mute);
+    text-align: center;
+  }
+</style>

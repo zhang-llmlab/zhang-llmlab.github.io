@@ -7,7 +7,12 @@ import remarkMath from "remark-math";
 
 export default defineConfig({
   site: "https://zhang-llmlab.github.io",
-  integrations: [mdx(), sitemap()],
+  integrations: [
+    mdx(),
+    sitemap({
+      filter: (page) => !page.includes("/projects/") && !page.includes("/gated/")
+    })
+  ],
   markdown: {
     remarkPlugins: [remarkMath],
     rehypePlugins: [

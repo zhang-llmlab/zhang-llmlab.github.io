@@ -40,6 +40,9 @@ jobs:
       - name: Build Astro and Pagefind index
         run: npm run build
 
+      - name: Verify index isolation
+        run: node scripts/check-index-isolation.mjs
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

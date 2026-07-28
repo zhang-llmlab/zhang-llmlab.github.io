@@ -1,0 +1,82 @@
+---
+import { getCollection } from "astro:content";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+const notes = (await getCollection("notes"))
+  .filter((item) => !item.data.draft)
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+---
+
+<BaseLayout title="笔记 | zhang-llmlab" description={`共 ${notes.length} 篇学习笔记与基础知识整理。`}>
+  <h1 class="page-title">笔记</h1>
+  <p class="page-meta">
+    <span class="stat-num">{notes.length}</span> 篇
+  </p>
+
+  <div class="notes-list">
+    {notes.map((note) => (
+      <a class="note-item" href={`/notes/${note.slug}/`}>
+        <div class="note-item__title">{note.data.title}</div>
+        <div class="note-item__meta">
+          <span class="tag">{note.data.subject}</span>
+          <time>{note.data.pubDate.toISOString().slice(0, 10)}</time>
+        </div>
+        {note.data.description && <p class="note-item__desc">{note.data.description}</p>}
+      </a>
+    ))}
+    {notes.length === 0 && <p class="empty-state">还没有已发布的笔记。</p>}
+  </div>
+</BaseLayout>
+
+<style>
+  .page-meta {
+    margin: 0 0 var(--sp-4);
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+    color: var(--ink-mute);
+  }
+  .stat-num {
+    color: var(--accent);
+  }
+  .notes-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    margin-top: var(--sp-4);
+  }
+  .note-item {
+    display: block;
+    padding: var(--sp-3) 0;
+    border-top: 1px solid var(--line);
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .note-item:first-child {
+    border-top: none;
+  }
+  .note-item__title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+  }
+  .note-item__meta {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    color: var(--ink-mute);
+    margin-bottom: 0.35rem;
+  }
+  .note-item__desc {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: 0.94rem;
+  }
+  .empty-state {
+    margin: var(--sp-6) 0;
+    font-size: var(--fs-sm);
+    color: var(--ink-mute);
+    text-align: center;
+  }
+</style>
