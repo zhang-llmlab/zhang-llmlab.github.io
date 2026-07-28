@@ -4,11 +4,13 @@ interface Props {
 }
 const { currentPath = "/" } = Astro.props;
 
-const links = [
+const links: Array<{ href: string; label: string; locked?: boolean }> = [
   { href: "/", label: "首页" },
   { href: "/posts", label: "文章" },
+  { href: "/notes", label: "笔记" },
   { href: "/series", label: "专题" },
-  { href: "/projects", label: "作品集" },
+  { href: "/projects", label: "作品集", locked: true },
+  { href: "/gated", label: "精选", locked: true },
   { href: "/search", label: "搜索" }
 ];
 
@@ -34,6 +36,7 @@ function linkActive(href: string, path: string) {
           aria-current={linkActive(link.href, currentPath) ? "page" : undefined}
         >
           {link.label}
+          {link.locked && <span class="lock" aria-label="需要访问权限">🔒</span>}
         </a>
       </li>
     ))}
@@ -109,6 +112,11 @@ function linkActive(href: string, path: string) {
     outline: 2px solid var(--link);
     outline-offset: 4px;
     border-radius: 2px;
+  }
+  .lock {
+    margin-left: 0.2rem;
+    font-size: 0.75em;
+    opacity: 0.7;
   }
   @media (max-width: 560px) {
     .site-nav {
