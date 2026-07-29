@@ -31,6 +31,10 @@ export const SERIES_META: Record<string, SeriesMetaEntry> = {
   nginx: {
     title: "Nginx 入门与实践",
     description: "从 Web 服务器到反向代理、负载均衡：概念、配置与工程实践。"
+  },
+  "embodied-ai": {
+    title: "具身智能基础",
+    description: "从概念到落地：感知—决策—行动闭环、机器人与大模型融合。"
   }
 };
 

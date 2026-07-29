@@ -7,7 +7,8 @@ const CATEGORIES = [
   "Agent 框架",
   "Agent 工程",
   "强化学习",
-  "工具与笔记"
+  "工具与笔记",
+  "具身智能"
 ] as const;
 
 const SERIES = [
@@ -17,7 +18,8 @@ const SERIES = [
   "agent-dev",
   "skills",
   "harness",
-  "nginx"
+  "nginx",
+  "embodied-ai"
 ] as const;
 
 const posts = defineCollection({
