@@ -31,7 +31,7 @@ git commit -m "post(ml-basics): 添加 XX 笔记"
 git push private main
 ```
 
-推送后 Cloudflare Pages 自动构建部署，2-3 分钟后 <https://zhang-llmlab-site.pages.dev/> 生效。
+推送后 Cloudflare Pages 自动构建部署，2-3 分钟后 [https://zhang-llmlab-site.pages.dev/](https://zhang-llmlab-site.pages.dev/) 生效。
 
 > **⚠️ push 目标是 `private`，不是 `origin`。** 原因见 §5.3。
 
@@ -43,12 +43,12 @@ git push private main
 
 本站有 4 种内容集合，各自的目录、可见性、URL 规则都不同：
 
-| 集合 | 目录 | 用途 | 可见性 | URL |
-|---|---|---|---|---|
-| **posts** 文章 | `src/content/posts/<series>/` 或 `posts/misc/` | 完整、成体系的教程 | 🌐 公开 | `/posts/<slug>/` |
-| **notes** 笔记 | `src/content/notes/` | 短小、片段性摘要 | 🌐 公开 | `/notes/<slug>/` |
-| **projects** 作品集 | `src/content/projects/` | 项目案例 | 🔒 密码保护 | `/projects/<slug>/` |
-| **gated** 精选 | `src/content/gated/` | 半公开深度内容 | 🔒 密码保护 | `/gated/<slug>/` |
+| 集合                      | 目录                                               | 用途               | 可见性      | URL                   |
+| ------------------------- | -------------------------------------------------- | ------------------ | ----------- | --------------------- |
+| **posts** 文章      | `src/content/posts/<series>/` 或 `posts/misc/` | 完整、成体系的教程 | 🌐 公开     | `/posts/<slug>/`    |
+| **notes** 笔记      | `src/content/notes/`                             | 短小、片段性摘要   | 🌐 公开     | `/notes/<slug>/`    |
+| **projects** 作品集 | `src/content/projects/`                          | 项目案例           | 🔒 密码保护 | `/projects/<slug>/` |
+| **gated** 精选      | `src/content/gated/`                             | 半公开深度内容     | 🔒 密码保护 | `/gated/<slug>/`    |
 
 **保护机制**：`/projects/*` 和 `/gated/*` 由 Cloudflare Pages Function（`functions/projects/_middleware.ts` 和 `functions/gated/_middleware.ts`）在边缘拦截，未登录直接返回 401 + 密码表单。共享同一个 `GATED_PASSWORD`。运维见 §8。
 
@@ -79,21 +79,21 @@ src/content/
 
 ### 归属决策树
 
-| 你想发的内容 | 放在哪 | 文件名规则 |
-|---|---|---|
-| LangGraph / 智能体工作流编排 | `posts/langgraph/` | `NN-slug.mdx`（如 `08-my-note.mdx`） |
-| PyTorch 深度学习基础 | `posts/pytorch/` | `NN-slug.mdx` |
-| 机器学习原理 / 经典算法 | `posts/ml-basics/` | `NN-slug.mdx` |
-| Agent 开发实践 / 框架对比 | `posts/agent-dev/` | `NN-slug.mdx` |
-| Anthropic Skills 协议 | `posts/skills/` | `NN-slug.mdx` |
-| Harness 工程 / Claude Code 实现 | `posts/harness/` | `NN-slug.mdx` |
-| Nginx / 反向代理 / 负载均衡 | `posts/nginx/` | `NN-slug.mdx` |
-| 具身智能 / Embodied AI | `posts/embodied-ai-base/` | `NN-slug.mdx` |
-| **属于新方向、暂时只有 1-2 篇** | `posts/misc/` | `slug.mdx`（不加编号） |
-| **计划写 3+ 篇的新方向** | **新建 series**（见 §6） | `NN-slug.mdx` |
-| **短笔记、片段摘要、单页知识点** | `notes/` | `slug.mdx` |
-| **项目/作品案例** | `projects/` | `slug.mdx` |
-| **深度阅读、半公开** | `gated/` | `slug.mdx` |
+| 你想发的内容                           | 放在哪                          | 文件名规则                               |
+| -------------------------------------- | ------------------------------- | ---------------------------------------- |
+| LangGraph / 智能体工作流编排           | `posts/langgraph/`            | `NN-slug.mdx`（如 `08-my-note.mdx`） |
+| PyTorch 深度学习基础                   | `posts/pytorch/`              | `NN-slug.mdx`                          |
+| 机器学习原理 / 经典算法                | `posts/ml-basics/`            | `NN-slug.mdx`                          |
+| Agent 开发实践 / 框架对比              | `posts/agent-dev/`            | `NN-slug.mdx`                          |
+| Anthropic Skills 协议                  | `posts/skills/`               | `NN-slug.mdx`                          |
+| Harness 工程 / Claude Code 实现        | `posts/harness/`              | `NN-slug.mdx`                          |
+| Nginx / 反向代理 / 负载均衡            | `posts/nginx/`                | `NN-slug.mdx`                          |
+| 具身智能 / Embodied AI                 | `posts/embodied-ai-base/`     | `NN-slug.mdx`                          |
+| **属于新方向、暂时只有 1-2 篇**  | `posts/misc/`                 | `slug.mdx`（不加编号）                 |
+| **计划写 3+ 篇的新方向**         | **新建 series**（见 §6） | `NN-slug.mdx`                          |
+| **短笔记、片段摘要、单页知识点** | `notes/`                      | `slug.mdx`                             |
+| **项目/作品案例**                | `projects/`                   | `slug.mdx`                             |
+| **深度阅读、半公开**             | `gated/`                      | `slug.mdx`                             |
 
 ### 命名规则
 
@@ -102,7 +102,72 @@ src/content/
 - **编号必须紧接上一篇**：不能跳号、不能重复（`lint-content.mjs` 会拦截）
 - **`posts/misc/`、`notes/`、`projects/`、`gated/` 都不加编号**：直接 `slug.mdx`
 - **中文标题写在 frontmatter 的 `title` 字段里**：文件名英文，标题中文，两不冲突
-- **未完成的草稿**：可以加下划线前缀让 Astro 忽略（如 `_draft.mdx`），或者用 `draft: true` 字段
+- **未完成的草稿**：见下面 §1.1 「三种不发布方式」
+
+### 1.1 临时内容与草稿：三种不发布方式
+
+想把内容放进仓库但不让它出现在线上，有三种做法，各自适用场景不同：
+
+| 你想要的效果 | 方式 | 需要写完整 frontmatter？ | 生成路由？ | git 追踪？ |
+|---|---|---|---|---|
+| 写完了但还想憋一憋，等择日发布 | `draft: true` 字段 | ✅ 要（schema 校验照常） | ❌ 不生成 | ✅ |
+| **临时素材、没写完、frontmatter 都没写** | **`_` 前缀（文件或目录）** | ❌ 不用（完全被忽略） | ❌ 不生成 | ✅ |
+| 只是本地看一眼，根本不想进 git | 加到 `.gitignore` | ─ | ─ | ❌ |
+
+**`_` 前缀的含义**（Astro content collection 官方约定）：
+
+以 `_` 或 `.` 开头的文件/目录，collection loader **完全跳过**。具体后果：
+
+| 行为 | 效果 |
+|---|---|
+| Frontmatter schema 校验 | ❌ 不做（`_foo.mdx` 可以完全没 frontmatter） |
+| 生成路由 | ❌ 不生成（`/posts/_foo/` 404） |
+| 出现在 `getCollection(...)` 结果 | ❌ 不出现（列表页/首页看不到） |
+| `scripts/lint-content.mjs` 检查 | ❌ 跳过 |
+| **git 是否追踪** | ✅ **正常追踪**（Astro 忽略 ≠ git 忽略） |
+| 图片资源引用 | ✅ 可以引用（`_foo.mdx` 里的相对图片路径正常工作） |
+
+**`misc/` 下能不能建子目录？**
+
+技术上完全可以——路由是 `src/pages/posts/[...slug].astro`（catch-all），支持任意深度：
+
+```
+posts/misc/temp/foo.mdx  →  /posts/misc/temp/foo/
+posts/misc/2026/x.mdx    →  /posts/misc/2026/x/
+```
+
+但对"临时不发布"的诉求，**推荐用带 `_` 前缀的子目录**：
+
+```bash
+mkdir src/content/posts/misc/_temp
+# 或更语义化：
+mkdir src/content/posts/_drafts
+mkdir src/content/posts/_wip
+```
+
+进这类目录的所有 `.mdx` 都被 Astro 完全忽略，无需 frontmatter，git 照常同步到其他机器。
+
+**从临时转正的迁移路径：**
+
+```
+posts/misc/_temp/xxx.mdx        ← 临时素材、贴原文、没写完
+    │
+    │ 加 frontmatter，写完主体
+    ▼
+posts/misc/xxx.mdx (draft: true)  ← 快好了，等择日发布
+    │
+    │ 改 draft: false + 校验清单过一遍
+    ▼
+posts/misc/xxx.mdx (发布)
+```
+
+用 `git mv src/content/posts/misc/_temp/xxx.mdx src/content/posts/misc/xxx.mdx`（同时补好 frontmatter）转正，git 保留改名历史。
+
+**已有的 `_` 前缀示例（供参考）：**
+
+- `src/content/_templates/knowledge-blog.mdx` — 文章模板
+- `src/content/posts/embodied-ai-base/_note.mdx` — 原始学习笔记素材
+- `src/content/posts/misc/_CAA_note.mdx` 等 — 之前处理过的草稿
 
 ---
 
@@ -112,11 +177,11 @@ src/content/
 
 #### 必填字段
 
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `title` | string | 中文人类可读标题 |
-| `pubDate` | date | 首发日期，`YYYY-MM-DD` |
-| `category` | enum | **必须是 8 个枚举之一**（见下） |
+| 字段         | 类型   | 说明                                  |
+| ------------ | ------ | ------------------------------------- |
+| `title`    | string | 中文人类可读标题                      |
+| `pubDate`  | date   | 首发日期，`YYYY-MM-DD`              |
+| `category` | enum   | **必须是 8 个枚举之一**（见下） |
 
 #### Category 枚举（拼错编译时报错）
 
@@ -131,19 +196,19 @@ src/content/
 
 #### 可选字段
 
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `description` | string | 一句话摘要。允许含 markdown |
-| `updatedDate` | date | 最近更新日期；若没改过内容可省略 |
-| `series` | enum | 8 个 series 之一（见下）；不属于 series 的省略 |
-| `seriesOrder` | positive int | series 内的序号；**`series` 存在则必填** |
-| `tags` | string[] | 自由多标签；与 category 同名的会被剥去 |
-| `level` | enum | `beginner` / `intermediate` / `advanced` |
-| `audience` | string[] | 目标读者 |
-| `keywords` | string[] | SEO 关键词（跟 tags 相似但侧重搜索匹配） |
-| `toc` | boolean \| `"inline"` | 默认 `true`；`"inline"` 是文首块状目录；`false` 关闭 |
-| `draft` | boolean | 默认 `false`。**`true` 时线上不显示** |
-| `cover` | string | 封面图路径。文件必须真实存在（lint 会检查） |
+| 字段            | 类型                   | 说明                                                      |
+| --------------- | ---------------------- | --------------------------------------------------------- |
+| `description` | string                 | 一句话摘要。允许含 markdown                               |
+| `updatedDate` | date                   | 最近更新日期；若没改过内容可省略                          |
+| `series`      | enum                   | 8 个 series 之一（见下）；不属于 series 的省略            |
+| `seriesOrder` | positive int           | series 内的序号；**`series` 存在则必填**          |
+| `tags`        | string[]               | 自由多标签；与 category 同名的会被剥去                    |
+| `level`       | enum                   | `beginner` / `intermediate` / `advanced`            |
+| `audience`    | string[]               | 目标读者                                                  |
+| `keywords`    | string[]               | SEO 关键词（跟 tags 相似但侧重搜索匹配）                  |
+| `toc`         | boolean\| `"inline"` | 默认`true`；`"inline"` 是文首块状目录；`false` 关闭 |
+| `draft`       | boolean                | 默认`false`。**`true` 时线上不显示**            |
+| `cover`       | string                 | 封面图路径。文件必须真实存在（lint 会检查）               |
 
 #### Series 枚举（拼错编译时报错）
 
@@ -188,19 +253,19 @@ draft: false
 
 #### 必填字段
 
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `title` | string | 标题 |
-| `pubDate` | date | 首发日期 |
-| `subject` | enum | 主题分类：`机器学习` / `深度学习` / `系统` / `工具` / `数学` / `其他` |
+| 字段        | 类型   | 说明                                                                              |
+| ----------- | ------ | --------------------------------------------------------------------------------- |
+| `title`   | string | 标题                                                                              |
+| `pubDate` | date   | 首发日期                                                                          |
+| `subject` | enum   | 主题分类：`机器学习` / `深度学习` / `系统` / `工具` / `数学` / `其他` |
 
 #### 可选字段
 
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `description` | string | 一句话简介 |
-| `tags` | string[] | 自由标签 |
-| `draft` | boolean | 默认 `false` |
+| 字段            | 类型     | 说明          |
+| --------------- | -------- | ------------- |
+| `description` | string   | 一句话简介    |
+| `tags`        | string[] | 自由标签      |
+| `draft`       | boolean  | 默认`false` |
 
 #### 模板
 
@@ -224,24 +289,24 @@ draft: false
 
 #### 必填字段
 
-| 字段 | 类型 | 说明 |
-|---|---|---|
+| 字段      | 类型   | 说明   |
+| --------- | ------ | ------ |
 | `title` | string | 项目名 |
 
 #### 可选字段
 
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `description` | string | 一句话说明 |
-| `role` | string | 你的角色，如 "主创 / 独立开发" |
-| `stack` | string[] | 技术栈 |
-| `period` | string | 时间跨度，如 `"2026-06 ~ 至今"` |
-| `links.demo` / `.github` / `.writeup` | url | 相关链接（URL 校验） |
-| `cover` | string | 封面 |
-| `highlights` | string[] | 关键亮点条目 |
-| `tags` | string[] | 标签 |
-| `category` | string | 默认 `"作品"` |
-| `draft` | boolean | 默认 `false` |
+| 字段                                        | 类型     | 说明                             |
+| ------------------------------------------- | -------- | -------------------------------- |
+| `description`                             | string   | 一句话说明                       |
+| `role`                                    | string   | 你的角色，如 "主创 / 独立开发"   |
+| `stack`                                   | string[] | 技术栈                           |
+| `period`                                  | string   | 时间跨度，如`"2026-06 ~ 至今"` |
+| `links.demo` / `.github` / `.writeup` | url      | 相关链接（URL 校验）             |
+| `cover`                                   | string   | 封面                             |
+| `highlights`                              | string[] | 关键亮点条目                     |
+| `tags`                                    | string[] | 标签                             |
+| `category`                                | string   | 默认`"作品"`                   |
+| `draft`                                   | boolean  | 默认`false`                    |
 
 #### 模板
 
@@ -270,18 +335,18 @@ draft: false
 
 #### 必填字段
 
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `title` | string | 标题 |
-| `pubDate` | date | 首发日期 |
+| 字段        | 类型   | 说明     |
+| ----------- | ------ | -------- |
+| `title`   | string | 标题     |
+| `pubDate` | date   | 首发日期 |
 
 #### 可选字段
 
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `description` | string | 一句话简介 |
-| `tags` | string[] | 标签 |
-| `draft` | boolean | 默认 `false` |
+| 字段            | 类型     | 说明          |
+| --------------- | -------- | ------------- |
+| `description` | string   | 一句话简介    |
+| `tags`        | string[] | 标签          |
+| `draft`       | boolean  | 默认`false` |
 
 #### 模板
 
@@ -307,6 +372,7 @@ draft: false
 前提：VS Code / Cursor 装了 **Paste Image** 扩展（`mushan.vscode-paste-image`）；工作区 `.vscode/settings.json` 已配好粘贴路径规则。
 
 操作：
+
 1. **先保存当前 `.mdx` 文件**（未保存无法确定目录）
 2. 截图或复制图片到剪贴板
 3. 在文章任意位置按 **Ctrl+Alt+V**
@@ -336,6 +402,7 @@ cover: "/covers/my-post-cover.jpg"
 ### 3.4 图片校验
 
 `node scripts/lint-content.mjs` 会检查：
+
 - 每个 frontmatter 的 `cover` 若有值，对应文件必须存在
 - 每个 `![...](./xxx/yyy.png)` 相对引用文件必须存在
 
@@ -373,19 +440,20 @@ git push private main
 
 **commit message 前缀参考：**
 
-| 类型 | 前缀 | 例子 |
-|---|---|---|
-| 新增/更新 posts | `post(<series>):` | `post(ml-basics): 添加决策树笔记` |
-| 新增/更新 notes | `note:` | `note: 添加 embedding 速记` |
-| 新增/更新 projects | `project:` | `project: 新增作品集平台案例` |
-| 新增/更新 gated | `gated:` | `gated: 添加深度阅读 XX` |
-| 修 bug/样式 | `fix:` / `style:` | `fix: 修正 note 卡片布局` |
-| 站点功能 | `feat:` | `feat: 加暗色模式切换` |
-| 文档 | `docs:` | `docs: 更新 PUBLISHING_GUIDE` |
+| 类型               | 前缀                  | 例子                                |
+| ------------------ | --------------------- | ----------------------------------- |
+| 新增/更新 posts    | `post(<series>):`   | `post(ml-basics): 添加决策树笔记` |
+| 新增/更新 notes    | `note:`             | `note: 添加 embedding 速记`       |
+| 新增/更新 projects | `project:`          | `project: 新增作品集平台案例`     |
+| 新增/更新 gated    | `gated:`            | `gated: 添加深度阅读 XX`          |
+| 修 bug/样式        | `fix:` / `style:` | `fix: 修正 note 卡片布局`         |
+| 站点功能           | `feat:`             | `feat: 加暗色模式切换`            |
+| 文档               | `docs:`             | `docs: 更新 PUBLISHING_GUIDE`     |
 
 推送后：
+
 - Cloudflare Pages 自动跑 `Install → Build → Pagefind → Isolation check → Deploy`
-- 全绿约 2-3 分钟，<https://zhang-llmlab-site.pages.dev/> 自动更新
+- 全绿约 2-3 分钟，[https://zhang-llmlab-site.pages.dev/](https://zhang-llmlab-site.pages.dev/) 自动更新
 - 挂了看 Cloudflare Dashboard → 项目 → Deployments → 最新一次的日志
 
 ---
@@ -396,12 +464,12 @@ git push private main
 
 ### 5.1 环境要求
 
-| 依赖 | 版本 | 用途 |
-|---|---|---|
-| **Git** | ≥ 2.30 | 版本控制 |
-| **Node.js** | **≥ 20**（**必须**，Astro 5 依赖） | 构建 + 测试 |
-| **npm** | ≥ 10（随 Node 20 自带） | 依赖管理 |
-| **SSH key** | 已注册到 GitHub 账号 | clone/push 私仓 |
+| 依赖              | 版本                                            | 用途            |
+| ----------------- | ----------------------------------------------- | --------------- |
+| **Git**     | ≥ 2.30                                         | 版本控制        |
+| **Node.js** | **≥ 20**（**必须**，Astro 5 依赖） | 构建 + 测试     |
+| **npm**     | ≥ 10（随 Node 20 自带）                        | 依赖管理        |
+| **SSH key** | 已注册到 GitHub 账号                            | clone/push 私仓 |
 
 Node 装法（推荐 nvm）：
 
@@ -476,6 +544,7 @@ npm run build
 ### 5.5 日常同步
 
 **开工前拉最新：**
+
 ```bash
 git pull   # 或 git pull origin main / git pull private main（视你的 remote 命名）
 ```
@@ -542,6 +611,7 @@ touch src/content/posts/nlp/01-tokenization.mdx
 ```
 
 Frontmatter：
+
 ```yaml
 ---
 title: "分词方法总览"
@@ -568,6 +638,7 @@ git push private main    # 或 git push（视你的 remote 命名）
 ```
 
 **验证效果：**
+
 - 首页"专题矩阵"会新增 nlp 格子
 - `/series` 页面新增 nlp 大格
 - `/series/nlp` 可访问，显示中文 title `NLP 与文本处理`
@@ -613,6 +684,7 @@ notes 的 `subject` 也是 enum，改 `src/content/config.ts`：
 ### 6.4 新建全新集合（极其罕见）
 
 如果要加第 5 种集合（例如 `talks` 演讲、`tools` 工具），需要：
+
 1. 在 `src/content/config.ts` 加 `defineCollection`
 2. 建 `src/pages/<集合>/index.astro` 和 `[slug].astro` 路由
 3. 决定可见性：公开则参考 posts/notes；密码则加 `functions/<集合>/_middleware.ts` 并更新 `check-index-isolation.mjs`
@@ -625,43 +697,43 @@ notes 的 `subject` 也是 enum，改 `src/content/config.ts`：
 
 ### Build 阶段的报错与解决
 
-| 报错关键词 | 原因 | 解决 |
-|---|---|---|
-| `InvalidContentEntryDataError` + `Expected '机器学习' \| ...` | posts 的 `category` 拼错或没在枚举里 | 改成 8 个枚举之一 |
-| `InvalidContentEntryDataError` + `Expected 'langgraph' \| ...` | posts 的 `series` 拼错 | 改成 8 个枚举之一，或加新 series（§6.1） |
-| `series 和 seriesOrder 必须同时存在或同时缺失` | 一个填了一个没填 | 补上另一个，或两个都删 |
-| `Expected number, received string` | `seriesOrder` 加了引号 | 去掉引号：`seriesOrder: 5` 不是 `"5"` |
-| `Expected date` | `pubDate` 格式不对 | 用 `YYYY-MM-DD`，不要 `2026/7/15` |
-| `notes → xxx: subject: Invalid enum value` | notes 的 `subject` 拼错 | 6 个之一：`机器学习/深度学习/系统/工具/数学/其他` |
-| `[FAIL] required index ... not found in dist/` | build 中断，dist 不完整 | 先修上面的错，再重跑 |
-| `[FAIL] pagefind fragment ... contains /projects/` | 保护片元数据泄露到 pagefind 索引 | 检查 `PostLayout.astro` 的 `data-pagefind-ignore` 是否覆盖 `<article>` |
+| 报错关键词                                                        | 原因                                  | 解决                                                                        |
+| ----------------------------------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------- |
+| `InvalidContentEntryDataError` + `Expected '机器学习' \| ...`  | posts 的`category` 拼错或没在枚举里 | 改成 8 个枚举之一                                                           |
+| `InvalidContentEntryDataError` + `Expected 'langgraph' \| ...` | posts 的`series` 拼错               | 改成 8 个枚举之一，或加新 series（§6.1）                                   |
+| `series 和 seriesOrder 必须同时存在或同时缺失`                  | 一个填了一个没填                      | 补上另一个，或两个都删                                                      |
+| `Expected number, received string`                              | `seriesOrder` 加了引号              | 去掉引号：`seriesOrder: 5` 不是 `"5"`                                   |
+| `Expected date`                                                 | `pubDate` 格式不对                  | 用`YYYY-MM-DD`，不要 `2026/7/15`                                        |
+| `notes → xxx: subject: Invalid enum value`                     | notes 的`subject` 拼错              | 6 个之一：`机器学习/深度学习/系统/工具/数学/其他`                         |
+| `[FAIL] required index ... not found in dist/`                  | build 中断，dist 不完整               | 先修上面的错，再重跑                                                        |
+| `[FAIL] pagefind fragment ... contains /projects/`              | 保护片元数据泄露到 pagefind 索引      | 检查`PostLayout.astro` 的 `data-pagefind-ignore` 是否覆盖 `<article>` |
 
 ### Lint 阶段的报错与解决
 
-| 报错关键词 | 原因 | 解决 |
-|---|---|---|
-| `slug 重复` | 两篇文章 slug 相同 | 换文件名 |
-| `series 'xxx' 的 seriesOrder 缺号` | 断号（如有 1,2,4 缺 3） | 补上或调整编号 |
-| `series 'xxx' 的 seriesOrder 重复` | 两篇同 series 同 order | 改其中一个的号 |
-| `cover 图不存在: /covers/xxx.jpg` | frontmatter cover 路径错 | 检查 `public/covers/xxx.jpg` 是否真存在 |
-| `内文图片不存在: ./xxx/yyy.png` | MDX 里引用了不存在的图 | 检查目录名和文件名 |
+| 报错关键词                           | 原因                     | 解决                                     |
+| ------------------------------------ | ------------------------ | ---------------------------------------- |
+| `slug 重复`                        | 两篇文章 slug 相同       | 换文件名                                 |
+| `series 'xxx' 的 seriesOrder 缺号` | 断号（如有 1,2,4 缺 3）  | 补上或调整编号                           |
+| `series 'xxx' 的 seriesOrder 重复` | 两篇同 series 同 order   | 改其中一个的号                           |
+| `cover 图不存在: /covers/xxx.jpg`  | frontmatter cover 路径错 | 检查`public/covers/xxx.jpg` 是否真存在 |
+| `内文图片不存在: ./xxx/yyy.png`    | MDX 里引用了不存在的图   | 检查目录名和文件名                       |
 
 ### 视觉问题（build 通过但显示不对）
 
-| 现象 | 原因 | 解决 |
-|---|---|---|
-| 卡片标签区显示 `—`（空） | 该 post 的 `tags` 和 `keywords` 都是空 | 加 `tags: ["xxx"]` |
-| 文章不显示在列表里 | `draft: true` | 改成 `draft: false` |
-| 首页专题矩阵没显示新 series | 加 series slug 后忘了 SERIES_META | 补 `src/lib/series-meta.ts` |
-| 图片贴不进去 | 未先保存 mdx 文件 | 先 Ctrl+S，再 Ctrl+Alt+V |
+| 现象                        | 原因                                      | 解决                         |
+| --------------------------- | ----------------------------------------- | ---------------------------- |
+| 卡片标签区显示`—`（空）  | 该 post 的`tags` 和 `keywords` 都是空 | 加`tags: ["xxx"]`          |
+| 文章不显示在列表里          | `draft: true`                           | 改成`draft: false`         |
+| 首页专题矩阵没显示新 series | 加 series slug 后忘了 SERIES_META         | 补`src/lib/series-meta.ts` |
+| 图片贴不进去                | 未先保存 mdx 文件                         | 先 Ctrl+S，再 Ctrl+Alt+V     |
 
 ### Push / 部署问题
 
-| 现象 | 原因 | 解决 |
-|---|---|---|
-| push 到 `private`（或 clone 后的 `origin`）成功但 Cloudflare 没构建 | Cloudflare GitHub App 没绑到这个仓 | Cloudflare Dashboard → 项目 → Settings → Git → Reconnect |
-| Cloudflare 构建成功但 `/projects/` 或 `/gated/` 变成 200 静态页 | Function 没被识别（多半是 Worker 项目而不是 Pages 项目） | 见 `docs/superpowers/plans/RUNBOOK-migration.md` |
-| 线上 `/gated/` 返回 500 `misconfigured (missing secrets)` | 环境变量丢了或没加 | Dashboard → 项目 → Settings → Environment variables 确认 `GATED_PASSWORD` + `GATED_SIGNING_KEY` |
+| 现象                                                                   | 原因                                                     | 解决                                                                                                  |
+| ---------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| push 到`private`（或 clone 后的 `origin`）成功但 Cloudflare 没构建 | Cloudflare GitHub App 没绑到这个仓                       | Cloudflare Dashboard → 项目 → Settings → Git → Reconnect                                          |
+| Cloudflare 构建成功但`/projects/` 或 `/gated/` 变成 200 静态页     | Function 没被识别（多半是 Worker 项目而不是 Pages 项目） | 见`docs/superpowers/plans/RUNBOOK-migration.md`                                                     |
+| 线上`/gated/` 返回 500 `misconfigured (missing secrets)`           | 环境变量丢了或没加                                       | Dashboard → 项目 → Settings → Environment variables 确认`GATED_PASSWORD` + `GATED_SIGNING_KEY` |
 
 ---
 
@@ -682,19 +754,21 @@ notes 的 `subject` 也是 enum，改 `src/content/config.ts`：
 ### 8.2 修改（rotate）密码
 
 **改 `GATED_PASSWORD`**（例如某个朋友不再可信，或者定期轮换）：
+
 1. Dashboard → Environment variables → 找到 `GATED_PASSWORD` → Edit → 填新值 → Save
 2. Deployments → 最新那次 → ⋯ → **Retry deployment**（新 env var 对已部署 Function 不生效，必须重新部署）
 3. 等构建完 → 老密码立刻失效，新密码生效
 4. **但**：已登录的 cookie 30 天内仍能访问（因为 cookie 用 signing key 签的，不是密码）
 
 **立即踢掉所有 session**（比如 `GATED_SIGNING_KEY` 泄露了）：
+
 1. 同时 rotate `GATED_SIGNING_KEY` 为新值
 2. Retry deployment
 3. 所有已签的 cookie 立刻验签失败 → 全部需要重新输密码
 
 ### 8.3 给朋友分享密码
 
-1. 打开 <https://zhang-llmlab-site.pages.dev/gated/>（或 `/projects/`）
+1. 打开 [https://zhang-llmlab-site.pages.dev/gated/](https://zhang-llmlab-site.pages.dev/gated/)（或 `/projects/`）
 2. 让他输入 `GATED_PASSWORD`
 3. **提醒：他要在 `/gated/` 和 `/projects/` 各登一次**——两片的 cookie 独立（`gated_auth` 和 `projects_auth`），Path 隔离
 4. 登完 30 天内不用再输
@@ -733,6 +807,7 @@ touch src/content/posts/ml-basics/10-gradient-descent.mdx
 ```
 
 frontmatter：
+
 ```yaml
 ---
 title: "梯度下降与优化器"
@@ -882,7 +957,7 @@ git push   # clone 后默认 origin 就是 zhang-llmlab-site，push 直接触发
 
 ## 11. 发布前校验清单
 
-- [ ] 文件在正确的集合目录下（posts/<series>/、posts/misc/、notes/、projects/、gated/）
+- [ ] 文件在正确的集合目录下（posts/<series></series>/、posts/misc/、notes/、projects/、gated/）
 - [ ] 文件名英文 kebab-case
 - [ ] posts 系列内的编号紧接上一篇、不断号不重复
 - [ ] `title` 是中文人类可读
