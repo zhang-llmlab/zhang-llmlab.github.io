@@ -18,5 +18,10 @@
     "**/src/content/posts/**/*.md": "${documentBaseName}/",
     "**/src/content/posts/**/*.mdx": "${documentBaseName}/",
     "**/src/content/projects/**/*.mdx": "${documentBaseName}/"
+  },
+  // 关闭 markdown 保存时自动格式化：避免 formatter 重排表格空白对齐、改动 URL 语法等
+  // 无关内容变更污染 diff。手动排版由作者控制。
+  "[markdown]": {
+    "editor.formatOnSave": false
   }
 }
