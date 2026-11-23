@@ -2,6 +2,8 @@
 // 将正文里 ```mermaid 代码块（Shiki 渲染后的 pre）在浏览器中交给 Mermaid 绘制成 SVG
 ---
 <script>
+  import { MERMAID_CONFIG } from "../lib/mermaid-config";
+
   let mermaidLibPromise;
   let mermaidInitialized = false;
 
@@ -11,20 +13,7 @@
     }
     const mermaid = await mermaidLibPromise;
     if (!mermaidInitialized) {
-      mermaid.initialize({
-        startOnLoad: false,
-        theme: "dark",
-        securityLevel: "loose",
-        fontFamily: "inherit",
-        themeVariables: {
-          primaryColor: "#2a2620",
-          primaryTextColor: "#f2f0ec",
-          primaryBorderColor: "#c9a962",
-          lineColor: "#a8a5a0",
-          secondaryColor: "#1c1b20",
-          tertiaryColor: "#121318"
-        }
-      });
+      mermaid.initialize(MERMAID_CONFIG);
       mermaidInitialized = true;
     }
     return mermaid;
