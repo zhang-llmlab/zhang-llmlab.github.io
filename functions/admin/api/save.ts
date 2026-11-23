@@ -3,7 +3,10 @@ import { stringifyFrontmatter } from "../../../src/lib/frontmatter";
 import {
   isAllowedContentPath,
   collectionOfPath,
-  validateFrontmatter
+  validateFrontmatter,
+  taxonomyAdditions,
+  extendEnumSource,
+  isValidSlug
 } from "../../../src/lib/content-schema";
 import { githubEnv, type AdminEnv } from "../../../src/lib/admin-env";
 
@@ -24,7 +27,16 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ env, request }) =
     return jsonError("path not allowed", 400);
   }
   const collection = collectionOfPath(path)!;
-  const errs = validateFrontmatter(collection, frontmatter ?? {});
+  const fm = frontmatter ?? {};
+  // 新分类/新系列：校验临时放行，保存时同 commit 扩枚举
+  const adds = collection === "posts" ? taxonomyAdditions(fm) : { categories: [], series: [] };
+  for (const s of adds.series) {
+    if (!isValidSlug(s)) return jsonError(`新系列必须是英文 kebab-case：${s}`, 400);
+  }
+  for (const c of adds.categories) {
+    if (c.length > 20) return jsonError(`新分类过长（≤20 字）：${c}`, 400);
+  }
+  const errs = validateFrontmatter(collection, fm, adds);
   if (errs.length) {
     return Response.json({ error: "validation", fields: errs }, { status: 400 });
   }
@@ -58,13 +70,32 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ env, request }) =
         }
       }
     }
-    const mdx = stringifyFrontmatter(collection, frontmatter) + "\n\n" + body.replace(/^\n+/, "") + "\n";
+    const mdx = stringifyFrontmatter(collection, fm) + "\n\n" + body.replace(/^\n+/, "") + "\n";
     const changes: FileChange[] = [
       { path, content: mdx },
       ...images.map((i: any) => ({ path: i.path, base64: i.base64 }))
     ];
-    const action = frontmatter.draft ? "draft" : "post";
-    const { commitSha } = await commitFiles(gh, `${action}(admin): ${frontmatter.title}`, changes);
+    // 新分类/系列写入 content-schema.ts 枚举，与文章同一次原子 commit
+    if (adds.categories.length || adds.series.length) {
+      const schemaPath = "src/lib/content-schema.ts";
+      let src = (await getFile(gh, schemaPath)).content;
+      for (const [name, vals] of [
+        ["CATEGORIES", adds.categories],
+        ["SERIES", adds.series]
+      ] as const) {
+        if (!vals.length) continue;
+        const next = extendEnumSource(src, name, vals);
+        if (next === null) {
+          return jsonError("枚举源码结构已变化，无法自动扩展；请先在本地添加新分类/系列", 502);
+        }
+        src = next;
+      }
+      changes.push({ path: schemaPath, content: src });
+    }
+    const action = fm.draft ? "draft" : "post";
+    const newTax = [...adds.categories, ...adds.series];
+    const taxNote = newTax.length ? ` [+taxonomy: ${newTax.join(", ")}]` : "";
+    const { commitSha } = await commitFiles(gh, `${action}(admin): ${fm.title}${taxNote}`, changes);
     return Response.json({ commitSha }, { headers: { "Cache-Control": "no-store" } });
   } catch (err: any) {
     if (err.code === "conflict") return jsonError("仓库已被外部更新，请重试保存", 409);

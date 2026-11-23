@@ -36,7 +36,7 @@ const state = {
 type Field = {
   key: string;
   label: string;
-  kind: "text" | "textarea" | "date" | "select" | "tags";
+  kind: "text" | "textarea" | "date" | "select" | "tags" | "combo";
   options?: readonly string[];
 };
 
@@ -45,8 +45,8 @@ const FORMS: Record<CollectionName, Field[]> = {
     { key: "title", label: "标题", kind: "text" },
     { key: "description", label: "摘要", kind: "textarea" },
     { key: "pubDate", label: "发布日期", kind: "date" },
-    { key: "category", label: "分类", kind: "select", options: CATEGORIES },
-    { key: "series", label: "系列", kind: "select", options: ["", ...SERIES] },
+    { key: "category", label: "分类", kind: "combo", options: CATEGORIES },
+    { key: "series", label: "系列", kind: "combo", options: SERIES },
     { key: "tags", label: "标签（逗号分隔）", kind: "tags" },
     { key: "level", label: "难度", kind: "select", options: ["", ...LEVELS] },
     { key: "cover", label: "封面路径", kind: "text" }
@@ -272,6 +272,22 @@ function renderForm() {
       }
       sel.value = cur ?? "";
       el = sel;
+    } else if (f.kind === "combo") {
+      // 可选可输入：datalist 候选 + 自由输入新值（保存时同 commit 扩枚举）
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.setAttribute("list", `dl-${f.key}`);
+      inp.placeholder = f.key === "series" ? "（无）；可选或输入新系列" : "可选或输入新分类";
+      inp.value = cur ?? "";
+      const dl = document.createElement("datalist");
+      dl.id = `dl-${f.key}`;
+      for (const opt of f.options ?? []) {
+        const o = document.createElement("option");
+        o.value = opt;
+        dl.appendChild(o);
+      }
+      wrap.appendChild(dl);
+      el = inp;
     } else if (f.kind === "textarea") {
       const ta = document.createElement("textarea");
       ta.rows = 2;
@@ -291,6 +307,29 @@ function renderForm() {
       schedulePreview();
     });
     wrap.appendChild(el);
+
+    if (f.kind === "combo") {
+      const hint = document.createElement("span");
+      hint.className = "hint";
+      const update = () => {
+        const v = (el as HTMLInputElement).value.trim();
+        if (!v || (f.options ?? []).includes(v)) {
+          hint.textContent = "";
+          hint.classList.remove("err");
+          return;
+        }
+        if (f.key === "series" && !isValidSlug(v)) {
+          hint.textContent = "新系列必须是英文 kebab-case";
+          hint.classList.add("err");
+        } else {
+          hint.textContent = `新${f.key === "series" ? "系列" : "分类"}：保存时同 commit 写入站点枚举配置`;
+          hint.classList.remove("err");
+        }
+      };
+      el.addEventListener("input", update);
+      update();
+      wrap.appendChild(hint);
+    }
 
     if (f.key === "series") {
       orderHint = document.createElement("span");

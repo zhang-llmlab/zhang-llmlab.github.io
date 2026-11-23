@@ -58,9 +58,16 @@ export function collectionOfPath(path: string): CollectionName | null {
 
 type FM = Record<string, any>;
 
-/** 保存前校验，返回错误列表（空数组 = 通过）。规则与 config.ts zod schema 对齐。 */
-export function validateFrontmatter(collection: CollectionName, fm: FM): string[] {
+/** 保存前校验，返回错误列表（空数组 = 通过）。规则与 config.ts zod schema 对齐。
+ *  extra：本次保存拟新增的分类/系列（同 commit 扩枚举），校验时临时放行。 */
+export function validateFrontmatter(
+  collection: CollectionName,
+  fm: FM,
+  extra?: { categories?: readonly string[]; series?: readonly string[] }
+): string[] {
   const errs: string[] = [];
+  const cats = extra?.categories?.length ? [...CATEGORIES, ...extra.categories] : CATEGORIES;
+  const series = extra?.series?.length ? [...SERIES, ...extra.series] : SERIES;
   if (typeof fm.title !== "string" || !fm.title.trim()) errs.push("title 必填且非空");
   if (collection !== "projects") {
     if (typeof fm.pubDate !== "string" || !DATE_RE.test(fm.pubDate)) errs.push("pubDate 必须是 YYYY-MM-DD");
@@ -68,11 +75,11 @@ export function validateFrontmatter(collection: CollectionName, fm: FM): string[
   if (fm.updatedDate !== undefined && !DATE_RE.test(String(fm.updatedDate))) errs.push("updatedDate 必须是 YYYY-MM-DD");
   if (fm.draft !== undefined && typeof fm.draft !== "boolean") errs.push("draft 必须是布尔值");
   if (collection === "posts") {
-    if (!CATEGORIES.includes(fm.category)) errs.push(`category 必须是 8 个枚举之一：${CATEGORIES.join("/")}`);
+    if (!cats.includes(fm.category)) errs.push(`category 必须是枚举之一：${cats.join("/")}`);
     const hasSeries = fm.series !== undefined && fm.series !== "";
     const hasOrder = fm.seriesOrder !== undefined && fm.seriesOrder !== null;
     if (hasSeries !== hasOrder) errs.push("series 和 seriesOrder 必须同时存在或同时缺失");
-    if (hasSeries && !SERIES.includes(fm.series)) errs.push("series 不在枚举内");
+    if (hasSeries && !series.includes(fm.series)) errs.push("series 不在枚举内");
     if (hasOrder && (!Number.isInteger(fm.seriesOrder) || fm.seriesOrder < 1)) errs.push("seriesOrder 必须是正整数");
     if (fm.level !== undefined && !LEVELS.includes(fm.level)) errs.push("level 不在枚举内");
   }
@@ -109,4 +116,37 @@ export function buildContentPath(
 export function relativeImageRef(mdxPath: string, imagePath: string): string {
   const dir = mdxPath.slice(0, mdxPath.lastIndexOf("/") + 1);
   return "./" + imagePath.slice(dir.length);
+}
+
+/** fm 中超出枚举的值（新分类/新系列），供保存时同 commit 扩枚举 */
+export function taxonomyAdditions(fm: FM): { categories: string[]; series: string[] } {
+  const categories =
+    typeof fm.category === "string" && fm.category.trim() && !CATEGORIES.includes(fm.category)
+      ? [fm.category]
+      : [];
+  const series =
+    typeof fm.series === "string" && fm.series.trim() && !SERIES.includes(fm.series) ? [fm.series] : [];
+  return { categories, series };
+}
+
+/** 向 content-schema.ts 源码的枚举数组插入新值；结构不匹配返回 null（拒绝自动改）。重复值跳过。 */
+export function extendEnumSource(
+  src: string,
+  name: "CATEGORIES" | "SERIES",
+  values: string[]
+): string | null {
+  const re = new RegExp(`export const ${name} = \\[([\\s\\S]*?)\\] as const;`);
+  const m = src.match(re);
+  if (!m) return null;
+  const add = values.filter((v) => v && !m[1].includes(JSON.stringify(v)));
+  if (!add.length) return src;
+  const body =
+    m[1].replace(/\s+$/, "") + ",\n" + add.map((v) => `  ${JSON.stringify(v)}`).join(",\n") + "\n";
+  return (
+    src.slice(0, m.index!) +
+    `export const ${name} = [` +
+    body +
+    "] as const;" +
+    src.slice(m.index! + m[0].length)
+  );
 }

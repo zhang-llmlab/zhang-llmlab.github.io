@@ -350,5 +350,31 @@ await test("commitFiles：正常提交返回 commitSha", async () => {
   }
 });
 
+console.log("taxonomy extension");
+await test("extendEnumSource：真实源码插入新分类", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(join(libDir, "content-schema.ts"), "utf8");
+  const out = contentSchema.extendEnumSource(src, "CATEGORIES", ["量子计算"]);
+  assert.ok(out.includes('"量子计算"'));
+  assert.ok(/export const CATEGORIES = \[[\s\S]*?"量子计算"\n\] as const;/.test(out));
+  assert.ok(out.includes('"embodied-ai"')); // SERIES 段不受影响
+});
+await test("extendEnumSource：重复值不插、坏源码返回 null、多值追加", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(join(libDir, "content-schema.ts"), "utf8");
+  assert.equal(contentSchema.extendEnumSource(src, "SERIES", ["pytorch"]), src);
+  assert.equal(contentSchema.extendEnumSource("export const OTHER = [1];", "SERIES", ["x"]), null);
+  const out = contentSchema.extendEnumSource(src, "SERIES", ["new-series", "another-one"]);
+  assert.ok(out.includes('"new-series",\n  "another-one"'));
+});
+await test("taxonomyAdditions + validateFrontmatter 临时扩枚举放行", async () => {
+  const fm = { title: "t", pubDate: "2026-11-23", category: "量子计算", series: "new-series", seriesOrder: 1 };
+  const adds = contentSchema.taxonomyAdditions(fm);
+  assert.deepEqual(adds, { categories: ["量子计算"], series: ["new-series"] });
+  assert.ok(contentSchema.validateFrontmatter("posts", fm).length > 0);
+  assert.deepEqual(contentSchema.validateFrontmatter("posts", fm, adds), []);
+  assert.deepEqual(contentSchema.taxonomyAdditions({ category: "机器学习", series: "pytorch" }), { categories: [], series: [] });
+});
+
 console.log(`\n${passed} passed`);
 process.exit(process.exitCode ?? 0);

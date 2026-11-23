@@ -48,6 +48,10 @@ export const onRequestGet: PagesFunction<AdminEnv> = async ({ env }) => {
     }
     return Response.json({ items }, { headers: { "Cache-Control": "no-store" } });
   } catch (err: any) {
-    return Response.json({ error: err.message }, { status: 502 });
+    const hint =
+      err.status === 404
+        ? "；404 = token 看不见该仓库/分支：请检查 PAT 的 Repository access 包含 zhang-llmlab-site 且 Contents 有读权限"
+        : "";
+    return Response.json({ error: err.message + hint }, { status: 502 });
   }
 };
