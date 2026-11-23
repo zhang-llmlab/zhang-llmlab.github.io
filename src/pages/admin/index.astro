@@ -2,8 +2,122 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 ---
 <BaseLayout title="写作后台" noindex fullWidth>
-  <main style="padding:2rem 0">
-    <h1>写作后台</h1>
-    <p>文章列表加载中…</p>
+  <main class="admin-list">
+    <header class="admin-head">
+      <h1>写作后台</h1>
+      <div class="new-btns">
+        <a class="btn" href="/admin/edit?collection=posts&new=1">＋ 文章</a>
+        <a class="btn" href="/admin/edit?collection=notes&new=1">＋ 笔记</a>
+        <a class="btn" href="/admin/edit?collection=gated&new=1">＋ 精选</a>
+        <a class="btn" href="/admin/edit?collection=projects&new=1">＋ 作品</a>
+      </div>
+    </header>
+
+    <div class="filter-bar">
+      <select id="f-collection">
+        <option value="">全部集合</option>
+        <option value="posts">posts</option>
+        <option value="notes">notes</option>
+        <option value="gated">gated</option>
+        <option value="projects">projects</option>
+      </select>
+      <input id="f-search" type="search" placeholder="搜索标题…" />
+      <label class="draft-only"><input id="f-draft" type="checkbox" /> 只看草稿</label>
+      <span id="list-status" class="status"></span>
+    </div>
+
+    <table class="post-table">
+      <thead>
+        <tr><th>标题</th><th>集合</th><th>系列</th><th>状态</th></tr>
+      </thead>
+      <tbody id="post-rows"></tbody>
+    </table>
   </main>
+
+  <script>
+    const rowsEl = document.getElementById("post-rows")!;
+    const statusEl = document.getElementById("list-status")!;
+    const fCollection = document.getElementById("f-collection") as HTMLSelectElement;
+    const fSearch = document.getElementById("f-search") as HTMLInputElement;
+    const fDraft = document.getElementById("f-draft") as HTMLInputElement;
+    let items: any[] = [];
+
+    function render() {
+      const c = fCollection.value;
+      const q = fSearch.value.trim().toLowerCase();
+      const draftOnly = fDraft.checked;
+      const shown = items.filter(
+        (it) =>
+          (!c || it.collection === c) &&
+          (!q || String(it.title).toLowerCase().includes(q)) &&
+          (!draftOnly || it.draft)
+      );
+      rowsEl.innerHTML = "";
+      for (const it of shown) {
+        const tr = document.createElement("tr");
+        const tdTitle = document.createElement("td");
+        const a = document.createElement("a");
+        a.href = `/admin/edit?path=${encodeURIComponent(it.path)}`;
+        a.textContent = it.title;
+        tdTitle.appendChild(a);
+        const tdC = document.createElement("td");
+        tdC.textContent = it.collection;
+        const tdS = document.createElement("td");
+        tdS.textContent = it.series ? `${it.series} #${it.seriesOrder ?? "?"}` : "—";
+        const tdD = document.createElement("td");
+        tdD.innerHTML = it.draft ? '<span class="tag-draft">草稿</span>' : '<span class="tag-live">已发布</span>';
+        tr.append(tdTitle, tdC, tdS, tdD);
+        rowsEl.appendChild(tr);
+      }
+      statusEl.textContent = `${shown.length} / ${items.length} 篇`;
+    }
+
+    async function load() {
+      statusEl.textContent = "加载中…";
+      try {
+        const res = await fetch("/admin/api/list");
+        if (res.status === 401) { location.reload(); return; }
+        if (!res.ok) throw new Error((await res.json()).error ?? res.status);
+        items = (await res.json()).items;
+        render();
+      } catch (err: any) {
+        statusEl.textContent = `加载失败：${err.message}`;
+      }
+    }
+
+    fCollection.addEventListener("change", render);
+    fSearch.addEventListener("input", render);
+    fDraft.addEventListener("change", render);
+    load();
+  </script>
 </BaseLayout>
+
+<style>
+  .admin-list { padding: 2rem 0; }
+  .admin-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: 1.25rem; }
+  .admin-head h1 { margin: 0; font-size: 1.4rem; }
+  .new-btns { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .btn {
+    padding: .4rem .8rem; border: 1px solid var(--line-strong); border-radius: 6px;
+    color: var(--ink); text-decoration: none; font-size: .85rem; background: var(--bg-elevated);
+  }
+  .btn:hover { border-color: var(--accent-line); color: var(--accent); }
+  .filter-bar { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .filter-bar select, .filter-bar input[type="search"] {
+    padding: .4rem .6rem; background: var(--bg-elevated); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 6px; font-size: .85rem;
+  }
+  .filter-bar input[type="search"] { flex: 1; min-width: 160px; }
+  .draft-only { display: flex; align-items: center; gap: .35rem; font-size: .85rem; color: var(--ink-soft); }
+  .status { font-size: .8rem; color: var(--ink-mute); margin-left: auto; }
+  .post-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  .post-table th {
+    text-align: left; padding: .5rem .6rem; color: var(--ink-mute); font-weight: 500;
+    border-bottom: 1px solid var(--line-strong); font-size: .8rem;
+  }
+  .post-table td { padding: .55rem .6rem; border-bottom: 1px solid var(--line); }
+  .post-table a { color: var(--link); text-decoration: none; }
+  .post-table a:hover { color: var(--link-hover); }
+  .tag-draft { color: var(--accent); font-size: .78rem; border: 1px solid var(--accent-line); border-radius: 4px; padding: .1rem .4rem; }
+  .tag-live { color: var(--ink-mute); font-size: .78rem; }
+</style>
