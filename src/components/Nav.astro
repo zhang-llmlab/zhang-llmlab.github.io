@@ -40,8 +40,37 @@ function linkActive(href: string, path: string) {
         </a>
       </li>
     ))}
+    <li id="nav-admin-li" hidden>
+      <a
+        class:list={["site-nav__link", { "is-active": linkActive("/admin", currentPath) }]}
+        href="/admin/"
+        data-astro-reload
+      >管理</a>
+    </li>
   </ul>
 </nav>
+
+<script>
+  // 管理入口仅登录后可见：ping 探针 + sessionStorage 缓存（每会话一次）。
+  // ViewTransitions 下 module 只跑一次，用 astro:page-load 在每次导航后重新 apply。
+  const KEY = "admin-nav-ok";
+  const apply = () => {
+    const li = document.getElementById("nav-admin-li");
+    if (li) li.hidden = sessionStorage.getItem(KEY) !== "1";
+  };
+  document.addEventListener("astro:page-load", apply);
+  apply();
+  if (sessionStorage.getItem(KEY) !== "1") {
+    fetch("/admin/api/ping")
+      .then((r) => {
+        if (r.ok) {
+          sessionStorage.setItem(KEY, "1");
+          apply();
+        }
+      })
+      .catch(() => {});
+  }
+</script>
 
 <style>
   .site-nav {
