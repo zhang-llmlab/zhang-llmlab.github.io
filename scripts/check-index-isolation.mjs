@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 
 const distDir = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
-const FORBIDDEN = ["/projects/", "/gated/"];
+const FORBIDDEN = ["/projects/", "/gated/", "/admin/"];
 
 // Text files that must exist AND must not contain forbidden paths.
 // If the file is missing, that's a hard error (build wiring likely broke).

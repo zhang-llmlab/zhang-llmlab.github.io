@@ -971,3 +971,38 @@ git push   # clone 后默认 origin 就是 zhang-llmlab-site，push 直接触发
 - [ ] 三绿都过：`lint-content.mjs` + `test-lib.mjs` + `npm run build`
 - [ ] 本地 `npm run dev` 预览正常
 - [ ] push 到正确的 remote（部署源是 `zhang-llmlab-site`）
+
+---
+
+## 12. 在线写作（/admin）
+
+除了本地写 MDX，还可以直接在浏览器里写博客：入口 `<域名>/admin/`。
+
+### 12.1 能力与流程
+
+- 支持 posts / notes / gated / projects 四种集合的新建、编辑、删除
+- 双栏编辑器：frontmatter 表单（枚举全部下拉）+ Markdown 源码 + 实时预览（代码高亮 / KaTeX / mermaid，mermaid 与线上同库同主题）
+- 图片可直接粘贴/拖拽，暂存在浏览器，点保存时随 MDX 一次原子 commit（目录约定与本地一致：`./<文章文件名>/xxx.png`）
+- 选 series 后自动算下一个编号，不会断号；编辑已有文章时 slug 只读（保 URL 稳定）
+- 「存草稿」= `draft: true`（线上不显示）；「发布」= `draft: false`
+- **每次保存都是一次 git commit + 一次 Cloudflare 构建**，约 2-3 分钟后线上生效。git 仍是唯一内容源，在线写与本地写完全等价
+
+### 12.2 认证与密钥
+
+- `/admin` 用**独立密码** `ADMIN_PASSWORD`，与 gated/projects 的 `GATED_PASSWORD` 不同（后者分享过朋友，写作后台权限更高，必须分开）
+- cookie 有效期 7 天（gated 是 30 天）
+- Cloudflare 需配置 3 个加密变量（Production）：
+  - `ADMIN_PASSWORD` — 写作后台密码
+  - `ADMIN_SIGNING_KEY` — 签 cookie（`openssl rand -base64 32`）
+  - `GITHUB_TOKEN` — fine-grained PAT，**仅** `zhang-llmlab-site` 单仓的 Contents 读写权限
+- 可选：`GITHUB_REPO`（默认 `zhang-llmlab/zhang-llmlab-site`）、`GITHUB_REF`（默认 `main`，E2E 调试可指到测试分支）
+- 三个值备份进密码管理器；rotate 方式同 §8.2（改值 + Retry deployment）
+
+### 12.3 注意事项
+
+- **构建额度**：Cloudflare 免费额度每月 500 次构建。存草稿也触发构建，别把保存当 Ctrl+S 高频按；编辑器内容会实时镜像到 localStorage，崩溃/误关可恢复
+- **与本地 git 并行**：保存时校验文章基线 sha，若本地刚改过同一篇会报 409 冲突，刷新加载最新版再改，不会互相覆盖
+- **保存成功但构建失败**（如引用了不存在的图）：线上保持旧版本不会挂站，去 Cloudflare Dashboard 看构建日志；save 接口已预检图片引用，尽量提前拦截
+- **本地调试**：`npm run dev` 不跑 Functions，`/admin` 直接可见（同 gated）；验证认证用 `npx wrangler pages dev dist`，`.dev.vars` 需加 `ADMIN_PASSWORD` / `ADMIN_SIGNING_KEY` / `GITHUB_TOKEN`
+- `/admin` 不进 sitemap / RSS / pagefind / 搜索索引（`check-index-isolation.mjs` 每次 build 自动断言）
+
