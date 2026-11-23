@@ -34,6 +34,7 @@ export { SERIES_META } from ${JSON.stringify(join(libDir, "series-meta.ts"))};
 export * as gatedAuth from ${JSON.stringify(join(libDir, "gated-auth.ts"))};
 export * as contentSchema from ${JSON.stringify(join(libDir, "content-schema.ts"))};
 export * as frontmatter from ${JSON.stringify(join(libDir, "frontmatter.ts"))};
+export * as githubApi from ${JSON.stringify(join(libDir, "github-api.ts"))};
 `
 );
 const outFile = join(outDir, "bundle.mjs");
@@ -48,7 +49,7 @@ await build({
 });
 
 const mod = await import(pathToFileURL(outFile).href);
-const { excerpt, readingTime, SERIES_META, gatedAuth, contentSchema, frontmatter } = mod;
+const { excerpt, readingTime, SERIES_META, gatedAuth, contentSchema, frontmatter, githubApi } = mod;
 
 let passed = 0;
 async function test(name, fn) {
@@ -278,6 +279,65 @@ await test("round-trip：parse(stringify(x)) 深度相等", () => {
 await test("stringify：projects links 嵌套缩进", () => {
   const out = frontmatter.stringifyFrontmatter("projects", { title: "P", links: { github: "https://g.com/x" } });
   assert.ok(out.includes('links:\n  github: "https://g.com/x"'));
+});
+
+console.log("githubApi");
+await test("utf8/base64 往返（含中文）", () => {
+  const s = "你好 mermaid 🎉";
+  assert.equal(githubApi.base64ToUtf8(githubApi.utf8ToBase64(s)), s);
+});
+await test("buildTreeEntries：新增/删除混合", () => {
+  const entries = githubApi.buildTreeEntries([
+    { path: "a.mdx", sha: "blob1" },
+    { path: "img/x.png", sha: "blob2" },
+    { path: "old.mdx", delete: true }
+  ]);
+  assert.deepEqual(entries[0], { path: "a.mdx", mode: "100644", type: "blob", sha: "blob1" });
+  assert.deepEqual(entries[2], { path: "old.mdx", mode: "100644", type: "blob", sha: null });
+});
+await test("commitFiles：fast-forward 冲突抛 conflict", async () => {
+  const env = { token: "t", repo: "o/r", ref: "main" };
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.includes("/git/ref/")) return Response.json({ object: { sha: "head1" } });
+    if (u.endsWith("/git/commits/head1")) return Response.json({ tree: { sha: "tree1" } });
+    if (u.endsWith("/git/blobs")) return Response.json({ sha: "blobN" });
+    if (u.endsWith("/git/trees")) return Response.json({ sha: "tree2" });
+    if (u.endsWith("/git/commits") && init?.method === "POST") return Response.json({ sha: "commit2" });
+    if (u.includes("/git/refs/")) return Response.json({ message: "Update is not a fast forward" }, { status: 422 });
+    throw new Error("unexpected " + u);
+  };
+  try {
+    await assert.rejects(
+      githubApi.commitFiles(env, "msg", [{ path: "a.mdx", content: "x" }]),
+      (e) => e.code === "conflict"
+    );
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+await test("commitFiles：正常提交返回 commitSha", async () => {
+  const env = { token: "t", repo: "o/r" };
+  const origFetch = globalThis.fetch;
+  let refPatched = null;
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.includes("/git/ref/")) return Response.json({ object: { sha: "head1" } });
+    if (u.endsWith("/git/commits/head1")) return Response.json({ tree: { sha: "tree1" } });
+    if (u.endsWith("/git/blobs")) return Response.json({ sha: "blobN" });
+    if (u.endsWith("/git/trees")) return Response.json({ sha: "tree2" });
+    if (u.endsWith("/git/commits") && init?.method === "POST") return Response.json({ sha: "commit2" });
+    if (u.includes("/git/refs/")) { refPatched = JSON.parse(init.body); return Response.json({}); }
+    throw new Error("unexpected " + u);
+  };
+  try {
+    const r = await githubApi.commitFiles(env, "msg", [{ path: "a.mdx", content: "x" }, { path: "old.mdx", delete: true }]);
+    assert.equal(r.commitSha, "commit2");
+    assert.deepEqual(refPatched, { sha: "commit2", force: false });
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });
 
 console.log(`\n${passed} passed`);
