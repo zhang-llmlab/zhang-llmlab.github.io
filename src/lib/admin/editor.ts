@@ -12,6 +12,7 @@ import {
   buildContentPath,
   collectionOfPath,
   relativeImageRef,
+  suggestSlug,
   type CollectionName
 } from "../content-schema";
 import { parseFrontmatter } from "../frontmatter";
@@ -224,6 +225,21 @@ async function refreshSeriesOrder() {
   }
 }
 
+/** 标题输入时自动填 slug（仅新建且用户未手动改过）；纯中文标题回退日期+随机 */
+function autoSlugFromTitle() {
+  if (!state.isNew || !slugInput) return;
+  if (slugInput.value.trim() && slugInput.dataset.auto !== "1") return;
+  const t = String(state.fm.title ?? "").trim();
+  slugInput.value = t
+    ? suggestSlug(t, state.collection, new Date().toISOString().slice(0, 10), Math.random().toString(36).slice(2, 6))
+    : "";
+  slugInput.dataset.auto = "1";
+  if (slugHint) {
+    slugHint.textContent = "";
+    slugHint.classList.remove("err");
+  }
+}
+
 function renderForm() {
   const host = $("fm-form");
   host.innerHTML = "";
@@ -232,7 +248,7 @@ function renderForm() {
   const slugField = document.createElement("div");
   slugField.className = "fm-field";
   const slugLabel = document.createElement("label");
-  slugLabel.textContent = state.isNew ? "slug（英文 kebab-case）" : "路径（slug 编辑时不可改）";
+  slugLabel.textContent = state.isNew ? "slug（可留空：按标题自动生成，可改）" : "路径（slug 编辑时不可改）";
   slugInput = document.createElement("input");
   slugInput.type = "text";
   if (state.isNew) {
@@ -240,6 +256,7 @@ function renderForm() {
     slugHint = document.createElement("span");
     slugHint.className = "hint";
     slugInput.addEventListener("input", () => {
+      slugInput!.dataset.auto = "0"; // 用户手动改过 → 不再自动覆盖
       const v = slugInput!.value.trim();
       const ok = !v || isValidSlug(v);
       slugHint!.textContent = ok ? "" : "只允许小写字母/数字/连字符";
@@ -304,6 +321,7 @@ function renderForm() {
     el.addEventListener("input", () => {
       collectForm();
       if (f.key === "series") refreshSeriesOrder();
+      if (f.key === "title") autoSlugFromTitle();
       schedulePreview();
     });
     wrap.appendChild(el);
@@ -354,6 +372,7 @@ async function save(draft: boolean) {
   collectForm();
   state.fm.draft = draft;
   if (state.isNew) {
+    if (!slugInput?.value.trim()) autoSlugFromTitle();
     const slug = slugInput?.value.trim() ?? "";
     if (!isValidSlug(slug)) {
       setStatus("slug 必须是英文 kebab-case（小写字母/数字/连字符）", true);
@@ -467,13 +486,22 @@ function mountEditor(body: string) {
 }
 
 export async function bootEditor() {
+  // ViewTransitions 重入（data-astro-rerun）：清旧编辑器/暂存图/缓存，保证可重复执行
+  state.view?.destroy();
+  state.view = null;
+  state.images.forEach((i) => URL.revokeObjectURL(i.blobUrl));
+  state.images = [];
+  listCache = null;
+  $("preview").innerHTML = "";
+
   const params = new URLSearchParams(location.search);
   const path = params.get("path");
   const collection = params.get("collection") as CollectionName | null;
 
-  $("btn-draft").addEventListener("click", () => save(true));
-  $("btn-publish").addEventListener("click", () => save(false));
-  $("btn-delete").addEventListener("click", remove);
+  // onclick 赋值（而非 addEventListener）避免重入时重复绑定
+  $("btn-draft").onclick = () => save(true);
+  $("btn-publish").onclick = () => save(false);
+  $("btn-delete").onclick = remove;
 
   if (path) {
     // 编辑模式

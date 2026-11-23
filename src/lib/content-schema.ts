@@ -118,6 +118,14 @@ export function relativeImageRef(mdxPath: string, imagePath: string): string {
   return "./" + imagePath.slice(dir.length);
 }
 
+/** 标题 → slug 建议：取英文/数字词 kebab 拼接；纯中文标题回退 <collection>-<日期>-<随机> */
+export function suggestSlug(title: string, collection: string, ymd: string, rand: string): string {
+  const words = (title.toLowerCase().match(/[a-z0-9]+/g) ?? []).slice(0, 6);
+  const base = words.join("-").slice(0, 60).replace(/-+$/, "");
+  if (base.length >= 3) return base;
+  return `${collection}-${ymd}-${rand}`;
+}
+
 /** fm 中超出枚举的值（新分类/新系列），供保存时同 commit 扩枚举 */
 export function taxonomyAdditions(fm: FM): { categories: string[]; series: string[] } {
   const categories =

@@ -56,6 +56,13 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ env, request }) =
         return jsonError("文章已被外部修改（本地 git 或另一会话），请刷新加载最新版", 409);
       }
     }
+    // 新建文章：路径已存在则拒绝覆盖（自动 slug 可能撞车）
+    if (!baseSha) {
+      const tree0 = await listTree(gh);
+      if (tree0.some((t) => t.path === path)) {
+        return jsonError(`路径已存在：${path}；请改 slug 或从列表进入编辑`, 409);
+      }
+    }
     // 图片引用预检：正文相对引用必须存在于本次上传或仓库 tree
     const refs = [...body.matchAll(/!\[[^\]]*\]\((\.\/[^)]+)\)/g)].map((m) => m[1]);
     const dir = path.slice(0, path.lastIndexOf("/") + 1);

@@ -376,5 +376,12 @@ await test("taxonomyAdditions + validateFrontmatter 临时扩枚举放行", asyn
   assert.deepEqual(contentSchema.taxonomyAdditions({ category: "机器学习", series: "pytorch" }), { categories: [], series: [] });
 });
 
+await test("suggestSlug：英文词 kebab、纯中文回退日期+随机", async () => {
+  assert.equal(contentSchema.suggestSlug("Hello World 笔记", "posts", "2026-11-23", "ab12"), "hello-world");
+  assert.equal(contentSchema.suggestSlug("LangGraph 入门", "posts", "2026-11-23", "ab12"), "langgraph");
+  assert.equal(contentSchema.suggestSlug("纯中文标题", "notes", "2026-11-23", "ab12"), "notes-2026-11-23-ab12");
+  assert.equal(contentSchema.suggestSlug("", "posts", "2026-11-23", "ab12"), "posts-2026-11-23-ab12");
+});
+
 console.log(`\n${passed} passed`);
 process.exit(process.exitCode ?? 0);
