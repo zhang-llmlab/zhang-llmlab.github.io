@@ -33,6 +33,7 @@ export { readingTime } from ${JSON.stringify(join(libDir, "reading-time.ts"))};
 export { SERIES_META } from ${JSON.stringify(join(libDir, "series-meta.ts"))};
 export * as gatedAuth from ${JSON.stringify(join(libDir, "gated-auth.ts"))};
 export * as contentSchema from ${JSON.stringify(join(libDir, "content-schema.ts"))};
+export * as frontmatter from ${JSON.stringify(join(libDir, "frontmatter.ts"))};
 `
 );
 const outFile = join(outDir, "bundle.mjs");
@@ -47,7 +48,7 @@ await build({
 });
 
 const mod = await import(pathToFileURL(outFile).href);
-const { excerpt, readingTime, SERIES_META, gatedAuth, contentSchema } = mod;
+const { excerpt, readingTime, SERIES_META, gatedAuth, contentSchema, frontmatter } = mod;
 
 let passed = 0;
 async function test(name, fn) {
@@ -240,6 +241,43 @@ await test("nextSeriesOrder / buildContentPath", () => {
   assert.equal(contentSchema.isValidSlug("foo-bar"), true);
   assert.equal(contentSchema.isValidSlug("Foo_bar"), false);
   assert.equal(contentSchema.isValidSlug("中文"), false);
+});
+
+console.log("frontmatter");
+await test("parse：标量/数组/嵌套/布尔/数字", () => {
+  const src = `---\ntitle: "你好"\npubDate: 2026-11-23\nseriesOrder: 5\ndraft: true\ntags: ["a", "b"]\nlinks:\n  github: "https://x.com/y"\n---\n\n正文 here`;
+  const r = frontmatter.parseFrontmatter(src);
+  assert.equal(r.data.title, "你好");
+  assert.equal(r.data.pubDate, "2026-11-23");
+  assert.equal(r.data.seriesOrder, 5);
+  assert.equal(r.data.draft, true);
+  assert.deepEqual(r.data.tags, ["a", "b"]);
+  assert.deepEqual(r.data.links, { github: "https://x.com/y" });
+  assert.equal(r.body.trim(), "正文 here");
+});
+await test("parse：无 frontmatter 返回 null", () => {
+  assert.equal(frontmatter.parseFrontmatter("没有 fm"), null);
+});
+await test("stringify：日期裸值、字符串加引号、数组内联", () => {
+  const out = frontmatter.stringifyFrontmatter("posts", {
+    title: '含"引号"', pubDate: "2026-11-23", seriesOrder: 5, draft: false, tags: ["a", "b"]
+  });
+  assert.ok(out.startsWith("---\n"));
+  assert.ok(out.includes("pubDate: 2026-11-23"));
+  assert.ok(out.includes("seriesOrder: 5"));
+  assert.ok(out.includes("draft: false"));
+  assert.ok(out.includes('tags: ["a", "b"]'));
+  assert.ok(out.includes('\\"引号\\"'));
+});
+await test("round-trip：parse(stringify(x)) 深度相等", () => {
+  const fm = { title: "T", pubDate: "2026-11-23", category: "机器学习", series: "pytorch", seriesOrder: 5, tags: ["x"], draft: false };
+  const mdx = frontmatter.stringifyFrontmatter("posts", fm) + "\n\nbody";
+  const back = frontmatter.parseFrontmatter(mdx);
+  assert.deepEqual(back.data, fm);
+});
+await test("stringify：projects links 嵌套缩进", () => {
+  const out = frontmatter.stringifyFrontmatter("projects", { title: "P", links: { github: "https://g.com/x" } });
+  assert.ok(out.includes('links:\n  github: "https://g.com/x"'));
 });
 
 console.log(`\n${passed} passed`);
