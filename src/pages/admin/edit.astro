@@ -4,7 +4,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 <BaseLayout title="编辑文章 | 写作后台" noindex fullWidth>
   <main class="admin-edit" data-pagefind-ignore>
     <header class="edit-bar">
-      <a href="/admin/" class="back-link">← 返回列表</a>
+      <a href="/admin/" class="back-link" data-astro-reload>← 返回列表</a>
       <span id="edit-status" class="status"></span>
       <div class="edit-actions">
         <button id="btn-draft" type="button">存草稿</button>
@@ -18,7 +18,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
       <div id="preview" class="content prose preview-pane"></div>
     </div>
   </main>
-  <script data-astro-rerun>
+  <script>
     import { bootEditor } from "../../lib/admin/editor";
     bootEditor();
   </script>

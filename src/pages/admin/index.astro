@@ -6,10 +6,10 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
     <header class="admin-head">
       <h1>写作后台</h1>
       <div class="new-btns">
-        <a class="btn" href="/admin/edit?collection=posts&new=1">＋ 文章</a>
-        <a class="btn" href="/admin/edit?collection=notes&new=1">＋ 笔记</a>
-        <a class="btn" href="/admin/edit?collection=gated&new=1">＋ 精选</a>
-        <a class="btn" href="/admin/edit?collection=projects&new=1">＋ 作品</a>
+        <a class="btn" href="/admin/edit?collection=posts&new=1" data-astro-reload>＋ 文章</a>
+        <a class="btn" href="/admin/edit?collection=notes&new=1" data-astro-reload>＋ 笔记</a>
+        <a class="btn" href="/admin/edit?collection=gated&new=1" data-astro-reload>＋ 精选</a>
+        <a class="btn" href="/admin/edit?collection=projects&new=1" data-astro-reload>＋ 作品</a>
       </div>
     </header>
 
@@ -34,7 +34,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
     </table>
   </main>
 
-  <script data-astro-rerun>
+  <script>
     const rowsEl = document.getElementById("post-rows")!;
     const statusEl = document.getElementById("list-status")!;
     const fCollection = document.getElementById("f-collection") as HTMLSelectElement;
@@ -58,6 +58,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
         const tdTitle = document.createElement("td");
         const a = document.createElement("a");
         a.href = `/admin/edit?path=${encodeURIComponent(it.path)}`;
+        a.setAttribute("data-astro-reload", ""); // 强制整页加载，避开 ViewTransitions 脚本不重跑
         a.textContent = it.title;
         tdTitle.appendChild(a);
         const tdC = document.createElement("td");
