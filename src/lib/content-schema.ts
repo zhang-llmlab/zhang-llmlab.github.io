@@ -104,3 +104,9 @@ export function buildContentPath(
   if (collection === "posts") return `src/content/posts/misc/${opts.slug}.mdx`;
   return `src/content/${collection}/${opts.slug}.mdx`;
 }
+
+/** 图片仓库路径 → 相对 mdx 的引用（./<文章同名子目录>/<file>） */
+export function relativeImageRef(mdxPath: string, imagePath: string): string {
+  const dir = mdxPath.slice(0, mdxPath.lastIndexOf("/") + 1);
+  return "./" + imagePath.slice(dir.length);
+}

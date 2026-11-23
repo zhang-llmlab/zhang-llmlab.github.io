@@ -243,6 +243,16 @@ await test("nextSeriesOrder / buildContentPath", () => {
   assert.equal(contentSchema.isValidSlug("Foo_bar"), false);
   assert.equal(contentSchema.isValidSlug("中文"), false);
 });
+await test("relativeImageRef：文章目录基准的相对引用", () => {
+  assert.equal(
+    contentSchema.relativeImageRef("src/content/posts/pytorch/05-foo.mdx", "src/content/posts/pytorch/05-foo/123.png"),
+    "./05-foo/123.png"
+  );
+  assert.equal(
+    contentSchema.relativeImageRef("src/content/notes/bar.mdx", "src/content/notes/bar/x.jpg"),
+    "./bar/x.jpg"
+  );
+});
 
 console.log("frontmatter");
 await test("parse：标量/数组/嵌套/布尔/数字", () => {

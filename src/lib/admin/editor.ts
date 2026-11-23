@@ -11,6 +11,7 @@ import {
   nextSeriesOrder,
   buildContentPath,
   collectionOfPath,
+  relativeImageRef,
   type CollectionName
 } from "../content-schema";
 import { parseFrontmatter } from "../frontmatter";
@@ -122,6 +123,48 @@ function schedulePreview() {
       localStorage.setItem(mirrorKey(), JSON.stringify({ fm: state.fm, body }));
     } catch {}
   }, 300);
+}
+
+// ---------- 图片暂存 ----------
+// 粘贴/拖拽图片 → 暂存内存（base64 + blob URL），保存时随 MDX 原子 commit。
+
+async function stageImage(file: File): Promise<void> {
+  if (state.isNew && !isValidSlug(slugInput?.value.trim() ?? "")) {
+    setStatus("请先填写合法 slug，再粘贴图片（图片目录以文章文件名命名）", true);
+    return;
+  }
+  const p = mdxPath();
+  const ext = (file.name.split(".").pop() || "png").toLowerCase();
+  const name = `${Date.now()}.${ext}`;
+  const imagePath = p.replace(/\.mdx$/, "") + "/" + name;
+  const buf = new Uint8Array(await file.arrayBuffer());
+  let bin = "";
+  for (const b of buf) bin += String.fromCharCode(b);
+  const base64 = btoa(bin);
+  const blobUrl = URL.createObjectURL(file);
+  state.images.push({ path: imagePath, base64, blobUrl });
+  const insert = `![${file.name}](${relativeImageRef(p, imagePath)})`;
+  state.view!.dispatch(state.view!.state.replaceSelection(insert));
+  setStatus(`已暂存图片 ${name}，保存时随文章一起提交`);
+}
+
+function bindImageEvents() {
+  const cmDom = state.view!.dom;
+  cmDom.addEventListener("paste", (e) => {
+    const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+    if (files.length) {
+      e.preventDefault();
+      files.forEach(stageImage);
+    }
+  });
+  cmDom.addEventListener("drop", (e) => {
+    const files = [...(e.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+    if (files.length) {
+      e.preventDefault();
+      files.forEach(stageImage);
+    }
+  });
+  cmDom.addEventListener("dragover", (e) => e.preventDefault());
 }
 
 // ---------- 表单 ----------
@@ -440,5 +483,6 @@ export async function bootEditor() {
     }
   } catch {}
 
+  bindImageEvents();
   schedulePreview();
 }
