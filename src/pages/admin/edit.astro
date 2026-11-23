@@ -1,0 +1,77 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+---
+<BaseLayout title="编辑文章 | 写作后台" noindex fullWidth>
+  <main class="admin-edit" data-pagefind-ignore>
+    <header class="edit-bar">
+      <a href="/admin/" class="back-link">← 返回列表</a>
+      <span id="edit-status" class="status"></span>
+      <div class="edit-actions">
+        <button id="btn-draft" type="button">存草稿</button>
+        <button id="btn-publish" type="button" class="primary">发布</button>
+        <button id="btn-delete" type="button" class="danger" hidden>删除</button>
+      </div>
+    </header>
+    <section id="fm-form" class="fm-form"></section>
+    <div class="edit-split">
+      <div id="cm-host" class="cm-host"></div>
+      <div id="preview" class="content prose preview-pane"></div>
+    </div>
+  </main>
+  <script>
+    import { bootEditor } from "../../lib/admin/editor";
+    bootEditor();
+  </script>
+</BaseLayout>
+
+<style>
+  .admin-edit { padding: 1.25rem 0 2rem; }
+  .edit-bar { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .back-link { color: var(--link); text-decoration: none; font-size: .85rem; }
+  .back-link:hover { color: var(--link-hover); }
+  .status { font-size: .8rem; color: var(--ink-mute); flex: 1; min-width: 120px; }
+  .status.err { color: #f88; }
+  .edit-actions { display: flex; gap: .5rem; }
+  .edit-actions button {
+    padding: .4rem .9rem; font-size: .85rem; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--line-strong); background: var(--bg-elevated); color: var(--ink);
+  }
+  .edit-actions button:hover { border-color: var(--accent-line); }
+  .edit-actions button.primary { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+  .edit-actions button.danger { color: #f88; border-color: rgba(255, 136, 136, .35); }
+  .edit-actions button:disabled { opacity: .5; cursor: wait; }
+  .fm-form {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: .6rem .9rem; padding: .9rem; margin-bottom: 1rem;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--bg-elevated);
+  }
+  .edit-split { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 900px) { .edit-split { grid-template-columns: 1fr; } }
+  .cm-host { height: 70vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  .cm-host .cm-editor { height: 100%; }
+  .preview-pane {
+    height: 70vh; overflow: auto; padding: .9rem 1.1rem;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--bg-elevated);
+  }
+</style>
+
+<style is:global>
+  .fm-field { display: flex; flex-direction: column; gap: .25rem; }
+  .fm-field label { font-size: .75rem; color: var(--ink-mute); }
+  .fm-field input, .fm-field select, .fm-field textarea {
+    padding: .4rem .55rem; font-size: .85rem; border-radius: 5px;
+    background: var(--bg); color: var(--ink); border: 1px solid var(--line);
+    font-family: var(--font-sans);
+  }
+  .fm-field textarea { resize: vertical; min-height: 2.4rem; }
+  .fm-field input:focus, .fm-field select:focus, .fm-field textarea:focus {
+    outline: none; border-color: var(--accent-line);
+  }
+  .fm-field .hint { font-size: .72rem; color: var(--ink-mute); }
+  .fm-field .hint.err { color: #f88; }
+  .fm-field input[readonly] { opacity: .65; }
+  .mermaid-err {
+    color: #f88; font-size: .8rem; border: 1px dashed rgba(255, 136, 136, .4);
+    border-radius: 6px; padding: .5rem .7rem; margin: .5rem 0; white-space: pre-wrap;
+  }
+</style>

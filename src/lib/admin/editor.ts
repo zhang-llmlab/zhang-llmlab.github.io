@@ -1,0 +1,444 @@
+// /admin/edit 客户端主模块。原生 TS，无框架。
+// 职责：动态 frontmatter 表单、CodeMirror 正文、预览调度、保存/发布/删除、localStorage 崩溃镜像。
+import { EditorView, basicSetup } from "codemirror";
+import { markdown } from "@codemirror/lang-markdown";
+import {
+  CATEGORIES,
+  SERIES,
+  NOTE_SUBJECTS,
+  LEVELS,
+  isValidSlug,
+  nextSeriesOrder,
+  buildContentPath,
+  collectionOfPath,
+  type CollectionName
+} from "../content-schema";
+import { parseFrontmatter } from "../frontmatter";
+import { renderPreview } from "./preview";
+
+interface StagedImage {
+  path: string;
+  base64: string;
+  blobUrl: string;
+}
+
+const state = {
+  collection: "posts" as CollectionName,
+  isNew: true,
+  path: "", // 编辑已有时的仓库路径（新建保存后回填）
+  baseSha: "", // 并发基线
+  fm: {} as Record<string, any>,
+  images: [] as StagedImage[],
+  view: null as EditorView | null
+};
+
+type Field = {
+  key: string;
+  label: string;
+  kind: "text" | "textarea" | "date" | "select" | "tags";
+  options?: readonly string[];
+};
+
+const FORMS: Record<CollectionName, Field[]> = {
+  posts: [
+    { key: "title", label: "标题", kind: "text" },
+    { key: "description", label: "摘要", kind: "textarea" },
+    { key: "pubDate", label: "发布日期", kind: "date" },
+    { key: "category", label: "分类", kind: "select", options: CATEGORIES },
+    { key: "series", label: "系列", kind: "select", options: ["", ...SERIES] },
+    { key: "tags", label: "标签（逗号分隔）", kind: "tags" },
+    { key: "level", label: "难度", kind: "select", options: ["", ...LEVELS] },
+    { key: "cover", label: "封面路径", kind: "text" }
+  ],
+  notes: [
+    { key: "title", label: "标题", kind: "text" },
+    { key: "description", label: "摘要", kind: "textarea" },
+    { key: "pubDate", label: "发布日期", kind: "date" },
+    { key: "subject", label: "主题", kind: "select", options: NOTE_SUBJECTS },
+    { key: "tags", label: "标签（逗号分隔）", kind: "tags" }
+  ],
+  gated: [
+    { key: "title", label: "标题", kind: "text" },
+    { key: "description", label: "摘要", kind: "textarea" },
+    { key: "pubDate", label: "发布日期", kind: "date" },
+    { key: "tags", label: "标签（逗号分隔）", kind: "tags" }
+  ],
+  projects: [
+    { key: "title", label: "项目名", kind: "text" },
+    { key: "description", label: "摘要", kind: "textarea" },
+    { key: "role", label: "角色", kind: "text" },
+    { key: "stack", label: "技术栈（逗号分隔）", kind: "tags" },
+    { key: "period", label: "时间跨度", kind: "text" },
+    { key: "tags", label: "标签（逗号分隔）", kind: "tags" }
+  ]
+};
+
+let slugInput: HTMLInputElement | null = null;
+let slugHint: HTMLElement | null = null;
+let orderHint: HTMLElement | null = null;
+let listCache: any[] | null = null;
+let previewTimer: number | undefined;
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+function setStatus(msg: string, isErr = false) {
+  const el = $("edit-status");
+  el.textContent = msg;
+  el.classList.toggle("err", isErr);
+}
+
+function mirrorKey(): string {
+  return `admin-draft:${state.isNew ? state.collection + ":" + (slugInput?.value ?? "") : state.path}`;
+}
+
+function currentNewPath(): string {
+  return buildContentPath(state.collection, {
+    slug: slugInput?.value.trim() ?? "",
+    series: state.fm.series || undefined,
+    seriesOrder: state.fm.seriesOrder
+  });
+}
+
+function mdxPath(): string {
+  return state.isNew ? currentNewPath() : state.path;
+}
+
+/** 预览图片解析：暂存图走 blob URL（Task 10），已入库图走 Function 代理 */
+function resolveImageUrl(src: string): string {
+  const p = mdxPath();
+  const dir = p.slice(0, p.lastIndexOf("/") + 1);
+  const abs = dir + src.slice(2);
+  const staged = state.images.find((i) => i.path === abs);
+  if (staged) return staged.blobUrl;
+  return `/admin/api/file?path=${encodeURIComponent(abs)}`;
+}
+
+function schedulePreview() {
+  window.clearTimeout(previewTimer);
+  previewTimer = window.setTimeout(() => {
+    const body = state.view?.state.doc.toString() ?? "";
+    renderPreview(body, $("preview"), resolveImageUrl);
+    try {
+      localStorage.setItem(mirrorKey(), JSON.stringify({ fm: state.fm, body }));
+    } catch {}
+  }, 300);
+}
+
+// ---------- 表单 ----------
+
+function collectForm() {
+  const inputs = document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("[data-fm-key]");
+  inputs.forEach((el) => {
+    const key = el.dataset.fmKey!;
+    const kind = el.dataset.fmKind!;
+    const v = el.value;
+    if (kind === "tags") {
+      const arr = v.split(",").map((s) => s.trim()).filter(Boolean);
+      if (arr.length) state.fm[key] = arr;
+      else delete state.fm[key];
+    } else if (v === "") {
+      delete state.fm[key];
+    } else {
+      state.fm[key] = v;
+    }
+  });
+  // seriesOrder 由自动编号维护，不从表单收集
+}
+
+async function fetchListOnce(): Promise<any[]> {
+  if (listCache) return listCache;
+  const res = await fetch("/admin/api/list");
+  if (res.status === 401) {
+    location.reload();
+    return [];
+  }
+  if (!res.ok) throw new Error((await res.json()).error ?? String(res.status));
+  listCache = (await res.json()).items;
+  return listCache!;
+}
+
+async function refreshSeriesOrder() {
+  if (!orderHint) return;
+  const series = state.fm.series;
+  if (!series) {
+    delete state.fm.seriesOrder;
+    orderHint.textContent = "";
+    return;
+  }
+  if (state.isNew) {
+    try {
+      const items = await fetchListOnce();
+      const orders = items
+        .filter((it) => it.series === series && typeof it.seriesOrder === "number")
+        .map((it) => it.seriesOrder);
+      state.fm.seriesOrder = nextSeriesOrder(orders);
+      orderHint.textContent = `自动编号 ${state.fm.seriesOrder}（文件名前缀 ${String(state.fm.seriesOrder).padStart(2, "0")}-）`;
+    } catch (err: any) {
+      orderHint.textContent = `编号获取失败：${err.message}`;
+    }
+  } else {
+    orderHint.textContent = `编号 ${state.fm.seriesOrder ?? "?"}（编辑时保持不变）`;
+  }
+}
+
+function renderForm() {
+  const host = $("fm-form");
+  host.innerHTML = "";
+
+  // slug 行：新建可编辑，编辑只读（URL 稳定性）
+  const slugField = document.createElement("div");
+  slugField.className = "fm-field";
+  const slugLabel = document.createElement("label");
+  slugLabel.textContent = state.isNew ? "slug（英文 kebab-case）" : "路径（slug 编辑时不可改）";
+  slugInput = document.createElement("input");
+  slugInput.type = "text";
+  if (state.isNew) {
+    slugInput.placeholder = "my-topic";
+    slugHint = document.createElement("span");
+    slugHint.className = "hint";
+    slugInput.addEventListener("input", () => {
+      const v = slugInput!.value.trim();
+      const ok = !v || isValidSlug(v);
+      slugHint!.textContent = ok ? "" : "只允许小写字母/数字/连字符";
+      slugHint!.classList.toggle("err", !ok);
+    });
+  } else {
+    slugInput.value = state.path;
+    slugInput.readOnly = true;
+  }
+  slugField.append(slugLabel, slugInput);
+  if (slugHint) slugField.appendChild(slugHint);
+  host.appendChild(slugField);
+
+  for (const f of FORMS[state.collection]) {
+    const wrap = document.createElement("div");
+    wrap.className = "fm-field";
+    const label = document.createElement("label");
+    label.textContent = f.label;
+    wrap.appendChild(label);
+
+    let el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+    const cur = state.fm[f.key];
+    if (f.kind === "select") {
+      const sel = document.createElement("select");
+      for (const opt of f.options ?? []) {
+        const o = document.createElement("option");
+        o.value = opt;
+        o.textContent = opt === "" ? "（无）" : opt;
+        sel.appendChild(o);
+      }
+      sel.value = cur ?? "";
+      el = sel;
+    } else if (f.kind === "textarea") {
+      const ta = document.createElement("textarea");
+      ta.rows = 2;
+      ta.value = cur ?? "";
+      el = ta;
+    } else {
+      const inp = document.createElement("input");
+      inp.type = f.kind === "date" ? "date" : "text";
+      inp.value = f.kind === "tags" ? (Array.isArray(cur) ? cur.join(", ") : "") : (cur ?? "");
+      el = inp;
+    }
+    el.dataset.fmKey = f.key;
+    el.dataset.fmKind = f.kind;
+    el.addEventListener("input", () => {
+      collectForm();
+      if (f.key === "series") refreshSeriesOrder();
+      schedulePreview();
+    });
+    wrap.appendChild(el);
+
+    if (f.key === "series") {
+      orderHint = document.createElement("span");
+      orderHint.className = "hint";
+      wrap.appendChild(orderHint);
+    }
+    host.appendChild(wrap);
+  }
+  refreshSeriesOrder();
+}
+
+// ---------- 保存 / 删除 ----------
+
+async function refreshBaseSha() {
+  try {
+    const res = await fetch(`/admin/api/file?path=${encodeURIComponent(state.path)}`);
+    if (res.ok) state.baseSha = (await res.json()).sha;
+  } catch {}
+}
+
+async function save(draft: boolean) {
+  collectForm();
+  state.fm.draft = draft;
+  if (state.isNew) {
+    const slug = slugInput?.value.trim() ?? "";
+    if (!isValidSlug(slug)) {
+      setStatus("slug 必须是英文 kebab-case（小写字母/数字/连字符）", true);
+      return;
+    }
+    if (state.fm.series && !state.fm.seriesOrder) {
+      setStatus("系列编号未就绪，请稍候重试", true);
+      return;
+    }
+    state.path = currentNewPath();
+  }
+  const body = state.view?.state.doc.toString() ?? "";
+  const buttons = document.querySelectorAll<HTMLButtonElement>(".edit-actions button");
+  buttons.forEach((b) => (b.disabled = true));
+  setStatus(draft ? "保存草稿中…" : "发布中…");
+  try {
+    const res = await fetch("/admin/api/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        path: state.path,
+        frontmatter: state.fm,
+        body,
+        images: state.images.map(({ path, base64 }) => ({ path, base64 })),
+        baseSha: state.baseSha || undefined
+      })
+    });
+    if (res.status === 401) {
+      location.reload();
+      return;
+    }
+    const data = await res.json();
+    if (!res.ok) {
+      setStatus(data.fields?.join("；") ?? data.error ?? `保存失败（${res.status}）`, true);
+      return;
+    }
+    // 成功：清暂存图、转编辑模式、刷新基线
+    state.images.forEach((i) => URL.revokeObjectURL(i.blobUrl));
+    state.images = [];
+    const wasNew = state.isNew;
+    state.isNew = false;
+    $("btn-delete").hidden = false;
+    if (wasNew) {
+      history.replaceState(null, "", `/admin/edit?path=${encodeURIComponent(state.path)}`);
+      renderForm();
+    }
+    await refreshBaseSha();
+    try {
+      localStorage.removeItem(mirrorKey());
+    } catch {}
+    setStatus(`已提交 ${String(data.commitSha).slice(0, 7)}，约 2-3 分钟后线上生效`);
+  } catch (err: any) {
+    setStatus(`保存失败：${err.message}`, true);
+  } finally {
+    buttons.forEach((b) => (b.disabled = false));
+  }
+}
+
+async function remove() {
+  if (!confirm(`确认删除 ${state.path}？其图片目录会一并删除，不可撤销。`)) return;
+  setStatus("删除中…");
+  try {
+    const res = await fetch("/admin/api/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: state.path, baseSha: state.baseSha || undefined })
+    });
+    if (res.status === 401) {
+      location.reload();
+      return;
+    }
+    const data = await res.json();
+    if (!res.ok) {
+      setStatus(data.error ?? `删除失败（${res.status}）`, true);
+      return;
+    }
+    try {
+      localStorage.removeItem(mirrorKey());
+    } catch {}
+    location.href = "/admin/";
+  } catch (err: any) {
+    setStatus(`删除失败：${err.message}`, true);
+  }
+}
+
+// ---------- 启动 ----------
+
+const darkTheme = EditorView.theme({
+  "&": { backgroundColor: "var(--bg)", color: "var(--ink)", fontSize: "14px" },
+  ".cm-content": { fontFamily: "var(--font-mono)" },
+  ".cm-gutters": { backgroundColor: "var(--bg-elevated)", color: "var(--ink-mute)", border: "none" },
+  ".cm-activeLine": { backgroundColor: "var(--bg-soft)" },
+  ".cm-activeLineGutter": { backgroundColor: "var(--bg-soft)" },
+  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground": { backgroundColor: "var(--accent-soft) !important" },
+  ".cm-cursor": { borderLeftColor: "var(--accent)" }
+});
+
+function mountEditor(body: string) {
+  state.view = new EditorView({
+    doc: body,
+    extensions: [
+      basicSetup,
+      markdown(),
+      darkTheme,
+      EditorView.updateListener.of((u) => {
+        if (u.docChanged) schedulePreview();
+      })
+    ],
+    parent: $("cm-host")
+  });
+}
+
+export async function bootEditor() {
+  const params = new URLSearchParams(location.search);
+  const path = params.get("path");
+  const collection = params.get("collection") as CollectionName | null;
+
+  $("btn-draft").addEventListener("click", () => save(true));
+  $("btn-publish").addEventListener("click", () => save(false));
+  $("btn-delete").addEventListener("click", remove);
+
+  if (path) {
+    // 编辑模式
+    state.isNew = false;
+    state.path = path;
+    state.collection = collectionOfPath(path) ?? "posts";
+    setStatus("加载文章…");
+    const res = await fetch(`/admin/api/file?path=${encodeURIComponent(path)}`);
+    if (res.status === 401) {
+      location.reload();
+      return;
+    }
+    if (!res.ok) {
+      setStatus(`加载失败：${(await res.json()).error ?? res.status}`, true);
+      return;
+    }
+    const data = await res.json();
+    const parsed = parseFrontmatter(data.content);
+    state.fm = parsed?.data ?? {};
+    state.baseSha = data.sha;
+    $("btn-delete").hidden = false;
+    renderForm();
+    mountEditor(parsed?.body ?? data.content);
+    setStatus(`编辑：${state.fm.title ?? path}`);
+  } else {
+    // 新建模式
+    state.isNew = true;
+    state.collection = collection && ["posts", "notes", "gated", "projects"].includes(collection) ? collection : "posts";
+    state.fm = { pubDate: new Date().toISOString().slice(0, 10), draft: true };
+    renderForm();
+    mountEditor("");
+    setStatus(`新建 ${state.collection}：填表单 + 写正文，然后存草稿或发布`);
+  }
+
+  // 崩溃恢复：localStorage 镜像与服务端不一致时提示
+  try {
+    const raw = localStorage.getItem(mirrorKey());
+    if (raw) {
+      const mirror = JSON.parse(raw);
+      const curBody = state.view?.state.doc.toString() ?? "";
+      if (mirror.body && mirror.body !== curBody && confirm("检测到未保存的本地修改，是否恢复？")) {
+        state.fm = { ...state.fm, ...mirror.fm };
+        state.view?.dispatch({ changes: { from: 0, to: state.view.state.doc.length, insert: mirror.body } });
+        renderForm();
+      }
+    }
+  } catch {}
+
+  schedulePreview();
+}
