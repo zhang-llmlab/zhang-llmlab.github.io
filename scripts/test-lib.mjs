@@ -32,6 +32,7 @@ writeFileSync(
 export { readingTime } from ${JSON.stringify(join(libDir, "reading-time.ts"))};
 export { SERIES_META } from ${JSON.stringify(join(libDir, "series-meta.ts"))};
 export * as gatedAuth from ${JSON.stringify(join(libDir, "gated-auth.ts"))};
+export * as contentSchema from ${JSON.stringify(join(libDir, "content-schema.ts"))};
 `
 );
 const outFile = join(outDir, "bundle.mjs");
@@ -46,7 +47,7 @@ await build({
 });
 
 const mod = await import(pathToFileURL(outFile).href);
-const { excerpt, readingTime, SERIES_META, gatedAuth } = mod;
+const { excerpt, readingTime, SERIES_META, gatedAuth, contentSchema } = mod;
 
 let passed = 0;
 async function test(name, fn) {
@@ -192,6 +193,53 @@ await test("includes the form action and no XSS from errorMsg", () => {
   assert.ok(html.includes('action="/gated/foo"'));
   assert.ok(!html.includes("<script>alert(1)</script>"));
   assert.ok(html.includes("&lt;script&gt;"));
+});
+
+console.log("contentSchema");
+await test("枚举与 config.ts 一致", () => {
+  assert.equal(contentSchema.CATEGORIES.length, 8);
+  assert.equal(contentSchema.SERIES.length, 8);
+  assert.equal(contentSchema.NOTE_SUBJECTS.length, 6);
+  assert.ok(contentSchema.SERIES.includes("embodied-ai"));
+});
+await test("isAllowedContentPath 白名单", () => {
+  const ok = contentSchema.isAllowedContentPath;
+  assert.equal(ok("src/content/posts/ml-basics/10-foo.mdx"), true);
+  assert.equal(ok("src/content/notes/foo.mdx"), true);
+  assert.equal(ok("src/content/posts/ml-basics/10-foo/a.png"), true);
+  assert.equal(ok("public/covers/x.jpg"), true);
+  assert.equal(ok(".github/workflows/deploy.yml"), false);
+  assert.equal(ok("src/content/config.ts"), false);
+  assert.equal(ok("src/content/posts/../config.ts"), false);
+  assert.equal(ok("src/content/posts/_drafts/x.mdx"), false);
+  assert.equal(ok("public/covers/x.exe"), false);
+  assert.equal(ok("/etc/passwd"), false);
+});
+await test("validateFrontmatter posts", () => {
+  const base = { title: "T", pubDate: "2026-11-23", category: "机器学习" };
+  assert.deepEqual(contentSchema.validateFrontmatter("posts", base), []);
+  assert.ok(contentSchema.validateFrontmatter("posts", { ...base, category: "不存在" }).length > 0);
+  assert.ok(contentSchema.validateFrontmatter("posts", { ...base, series: "pytorch" }).length > 0); // 缺 seriesOrder
+  assert.ok(contentSchema.validateFrontmatter("posts", { ...base, series: "pytorch", seriesOrder: 3 }).length === 0);
+  assert.ok(contentSchema.validateFrontmatter("posts", { ...base, pubDate: "2026/11/23" }).length > 0);
+  assert.ok(contentSchema.validateFrontmatter("posts", { ...base, title: "" }).length > 0);
+});
+await test("validateFrontmatter notes/gated/projects", () => {
+  assert.deepEqual(contentSchema.validateFrontmatter("notes", { title: "T", pubDate: "2026-11-23", subject: "工具" }), []);
+  assert.ok(contentSchema.validateFrontmatter("notes", { title: "T", pubDate: "2026-11-23", subject: "语言学" }).length > 0);
+  assert.deepEqual(contentSchema.validateFrontmatter("gated", { title: "T", pubDate: "2026-11-23" }), []);
+  assert.deepEqual(contentSchema.validateFrontmatter("projects", { title: "T" }), []);
+  assert.ok(contentSchema.validateFrontmatter("projects", { title: "T", links: { github: "not-url" } }).length > 0);
+});
+await test("nextSeriesOrder / buildContentPath", () => {
+  assert.equal(contentSchema.nextSeriesOrder([]), 1);
+  assert.equal(contentSchema.nextSeriesOrder([1, 2, 3]), 4);
+  assert.equal(contentSchema.buildContentPath("posts", { series: "pytorch", seriesOrder: 5, slug: "foo-bar" }), "src/content/posts/pytorch/05-foo-bar.mdx");
+  assert.equal(contentSchema.buildContentPath("posts", { slug: "foo" }), "src/content/posts/misc/foo.mdx");
+  assert.equal(contentSchema.buildContentPath("notes", { slug: "foo" }), "src/content/notes/foo.mdx");
+  assert.equal(contentSchema.isValidSlug("foo-bar"), true);
+  assert.equal(contentSchema.isValidSlug("Foo_bar"), false);
+  assert.equal(contentSchema.isValidSlug("中文"), false);
 });
 
 console.log(`\n${passed} passed`);

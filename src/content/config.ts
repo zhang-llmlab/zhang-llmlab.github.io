@@ -1,26 +1,5 @@
 import { defineCollection, z } from "astro:content";
-
-const CATEGORIES = [
-  "机器学习",
-  "深度学习",
-  "LLM 应用",
-  "Agent 框架",
-  "Agent 工程",
-  "强化学习",
-  "工具与笔记",
-  "具身智能"
-] as const;
-
-const SERIES = [
-  "langgraph",
-  "pytorch",
-  "ml-basics",
-  "agent-dev",
-  "skills",
-  "harness",
-  "nginx",
-  "embodied-ai"
-] as const;
+import { CATEGORIES, SERIES, NOTE_SUBJECTS } from "../lib/content-schema";
 
 const posts = defineCollection({
   type: "content",
@@ -69,15 +48,6 @@ const projects = defineCollection({
     draft: z.boolean().default(false)
   })
 });
-
-const NOTE_SUBJECTS = [
-  "机器学习",
-  "深度学习",
-  "系统",
-  "工具",
-  "数学",
-  "其他"
-] as const;
 
 const notes = defineCollection({
   type: "content",
