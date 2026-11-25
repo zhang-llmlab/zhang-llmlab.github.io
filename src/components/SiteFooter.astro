@@ -22,11 +22,15 @@ const startYear = 2024;
 
 <style>
   .site-footer {
-    margin-top: var(--sp-8);
-    padding: var(--sp-5) 0 var(--sp-4);
-    border-top: 1px solid var(--line);
+    margin-top: var(--sp-7);
+    padding: var(--sp-5) var(--sp-5) var(--sp-4);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
     color: var(--ink-mute);
     font-size: var(--fs-xs);
+    text-align: center;
   }
   .site-footer__line,
   .site-footer__links {
@@ -47,7 +51,7 @@ const startYear = 2024;
     transition: color 0.15s ease;
   }
   .site-footer a:hover {
-    color: var(--link);
+    color: var(--accent);
   }
   .site-footer a:focus-visible {
     outline: 2px solid var(--link);

@@ -4,7 +4,6 @@ import "../styles/global.css";
 import Nav from "../components/Nav.astro";
 import Sidebar from "../components/Sidebar.astro";
 import SiteFooter from "../components/SiteFooter.astro";
-import ThemeToggle from "../components/ThemeToggle.astro";
 import { SITE } from "../site.config";
 import { ViewTransitions } from "astro:transitions";
 import { getSidebarData } from "../lib/sidebar-data";
@@ -15,13 +14,16 @@ interface Props {
   /** 全宽页面：不包裹 .container，由页面自行布局（如首页全屏头图） */
   fullWidth?: boolean;
   noindex?: boolean;
+  /** Firefly 式全宽头图：传入后导航卡片压在头图下沿 */
+  banner?: { title: string; subtitle?: string; meta?: string };
 }
 
 const {
   title = SITE.title,
   description = SITE.description,
   fullWidth = false,
-  noindex = false
+  noindex = false,
+  banner
 } = Astro.props;
 
 const sidebarData = fullWidth
@@ -72,7 +74,7 @@ const sidebarData = fullWidth
             if (!el || el.tagName !== "BUTTON") return;
             e.preventDefault();
             e.stopPropagation();
-            var cur = document.documentElement.getAttribute("data-theme") || "dark";
+            var cur = document.documentElement.getAttribute("data-theme") || "light";
             var next = cur === "dark" ? "light" : "dark";
             document.documentElement.setAttribute("data-theme", next);
             try {
@@ -88,16 +90,32 @@ const sidebarData = fullWidth
     <ViewTransitions />
   </head>
   <body class:list={[{ "is-full-width": fullWidth }]} {...(noindex ? { "data-pagefind-ignore": "" } : {})}>
-    <ThemeToggle />
+    {
+      banner && (
+        <div class="site-banner">
+          <img class="site-banner__img" src="/images/banner.jpg" alt="" loading="eager" />
+          <div class="site-banner__scrim" aria-hidden="true" />
+          <div class="site-banner__content">
+            <h1 class="site-banner__title onload-animation" style="--onload-delay: 1">{banner.title}</h1>
+            {banner.subtitle && (
+              <p class="site-banner__subtitle onload-animation" style="--onload-delay: 2">{banner.subtitle}</p>
+            )}
+            {banner.meta && (
+              <p class="site-banner__meta onload-animation" style="--onload-delay: 3">{banner.meta}</p>
+            )}
+          </div>
+        </div>
+      )
+    }
     {
       fullWidth ? (
-        <div class="container layout-page">
+        <div class:list={["container", "layout-page", { "has-banner": !!banner }]}>
           <Nav currentPath={Astro.url.pathname} />
           <slot />
           <SiteFooter />
         </div>
       ) : (
-        <div class="container layout-page">
+        <div class:list={["container", "layout-page", { "has-banner": !!banner }]}>
           <Nav currentPath={Astro.url.pathname} />
           <div class="layout-with-sidebar">
             <div class="layout-main">
@@ -115,5 +133,85 @@ const sidebarData = fullWidth
 <style is:global>
   .layout-page {
     padding-bottom: 2.75rem;
+  }
+
+  /* ── Firefly 式全宽头图 ─────────────────────────────── */
+  .site-banner {
+    position: relative;
+    height: clamp(300px, 46vh, 480px);
+    overflow: hidden;
+    background: var(--bg-soft);
+  }
+  .site-banner__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation: banner-drift 24s ease-in-out infinite alternate;
+  }
+  @keyframes banner-drift {
+    from { transform: scale(1.02) translateY(0); }
+    to { transform: scale(1.1) translateY(-1.5%); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .site-banner__img { animation: none; }
+  }
+  .site-banner__scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(10, 8, 4, 0.12) 0%,
+      rgba(10, 8, 4, 0.05) 40%,
+      rgba(10, 8, 4, 0.55) 100%
+    );
+  }
+  .site-banner__content {
+    position: absolute;
+    inset: auto 0 0 0;
+    max-width: var(--content-max);
+    margin: 0 auto;
+    padding: 0 1.25rem 4.5rem;
+    color: #fff;
+  }
+  .site-banner__title {
+    margin: 0 0 0.5rem;
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    text-shadow: 0 2px 16px rgba(0, 0, 0, 0.45);
+  }
+  .site-banner__subtitle {
+    margin: 0 0 0.6rem;
+    max-width: 62ch;
+    font-size: clamp(0.9rem, 1.6vw, 1.05rem);
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.88);
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
+    text-wrap: pretty;
+  }
+  .site-banner__meta {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+    color: rgba(255, 255, 255, 0.75);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+  }
+
+  /* 导航卡片压在头图下沿 */
+  .container.has-banner {
+    margin-top: -3.25rem;
+    position: relative;
+    z-index: 10;
+  }
+  .container.has-banner .site-nav {
+    background: color-mix(in oklch, var(--bg-elevated) 92%, transparent);
+  }
+
+  @media (max-width: 700px) {
+    .site-banner { height: clamp(240px, 38vh, 360px); }
+    .site-banner__content { padding-bottom: 4rem; }
   }
 </style>

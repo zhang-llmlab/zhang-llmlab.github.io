@@ -2,19 +2,24 @@
 // 将正文里 ```mermaid 代码块（Shiki 渲染后的 pre）在浏览器中交给 Mermaid 绘制成 SVG
 ---
 <script>
-  import { MERMAID_CONFIG } from "../lib/mermaid-config";
+  import { MERMAID_CONFIG, MERMAID_CONFIG_DARK } from "../lib/mermaid-config";
 
   let mermaidLibPromise;
-  let mermaidInitialized = false;
+  let initializedTheme = "";
+
+  function currentTheme() {
+    return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  }
 
   async function getMermaid() {
     if (!mermaidLibPromise) {
       mermaidLibPromise = import("mermaid").then((m) => m.default);
     }
     const mermaid = await mermaidLibPromise;
-    if (!mermaidInitialized) {
-      mermaid.initialize(MERMAID_CONFIG);
-      mermaidInitialized = true;
+    const theme = currentTheme();
+    if (initializedTheme !== theme) {
+      mermaid.initialize(theme === "dark" ? MERMAID_CONFIG_DARK : MERMAID_CONFIG);
+      initializedTheme = theme;
     }
     return mermaid;
   }
@@ -49,6 +54,7 @@
         if (!text) continue;
         const figure = document.createElement("figure");
         figure.className = "mermaid-wrap";
+        figure.dataset.mermaidSrc = text;
         const inner = document.createElement("div");
         inner.className = "mermaid";
         inner.textContent = text;
@@ -67,6 +73,29 @@
   function bootMermaidRender() {
     renderMermaidDiagrams();
   }
+
+  // 主题切换后用新配色重绘已渲染的图表
+  async function rerenderForTheme() {
+    const wraps = document.querySelectorAll(".mermaid-wrap[data-mermaid-src]");
+    if (!wraps.length) return;
+    try {
+      const mermaid = await getMermaid();
+      wraps.forEach((wrap) => {
+        const inner = wrap.querySelector(".mermaid");
+        if (!inner) return;
+        inner.removeAttribute("data-processed");
+        inner.textContent = wrap.dataset.mermaidSrc ?? "";
+      });
+      await mermaid.run({ querySelector: ".content.prose .mermaid" });
+    } catch (err) {
+      console.error("[MermaidRuntime] 主题切换重绘失败：", err);
+    }
+  }
+
+  document.addEventListener("click", (e) => {
+    const el = e.target && e.target.closest && e.target.closest("[data-theme-toggle]");
+    if (el) setTimeout(rerenderForTheme, 0);
+  });
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", bootMermaidRender, { once: true });

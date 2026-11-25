@@ -1,4 +1,6 @@
 ---
+import ThemeToggle from "./ThemeToggle.astro";
+
 interface Props {
   currentPath?: string;
 }
@@ -22,7 +24,7 @@ function linkActive(href: string, path: string) {
 }
 ---
 
-<nav class="site-nav" aria-label="主导航">
+<nav class="site-nav onload-animation" aria-label="主导航">
   <a class="site-nav__brand" href="/">
     <span class="site-nav__mark" aria-hidden="true"></span>
     <span class="site-nav__brand-text">zhang-llmlab</span>
@@ -36,7 +38,12 @@ function linkActive(href: string, path: string) {
           aria-current={linkActive(link.href, currentPath) ? "page" : undefined}
         >
           {link.label}
-          {link.locked && <span class="lock" aria-label="需要访问权限">🔒</span>}
+          {link.locked && (
+            <svg class="lock" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-label="需要访问权限" role="img">
+              <rect x="4" y="11" width="16" height="10" rx="2.5"></rect>
+              <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+            </svg>
+          )}
         </a>
       </li>
     ))}
@@ -48,6 +55,7 @@ function linkActive(href: string, path: string) {
       >管理</a>
     </li>
   </ul>
+  <ThemeToggle />
 </nav>
 
 <script>
@@ -73,89 +81,105 @@ function linkActive(href: string, path: string) {
 </script>
 
 <style>
+  /* Firefly 风格悬浮卡片导航 */
   .site-nav {
     position: sticky;
-    top: 0;
+    top: 0.75rem;
     z-index: 40;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--sp-5);
-    height: 56px;
-    padding: 0 clamp(var(--sp-4), 4vw, var(--sp-5));
-    background: var(--bg-elevated);
-    border-bottom: 1px solid var(--line);
-    margin: 0 calc(-1 * clamp(var(--sp-4), 4vw, var(--sp-5))) var(--sp-5);
+    gap: var(--sp-3);
+    height: var(--nav-height);
+    padding: 0 var(--sp-3);
+    background: color-mix(in oklch, var(--bg-elevated) 88%, transparent);
+    backdrop-filter: blur(14px) saturate(1.1);
+    -webkit-backdrop-filter: blur(14px) saturate(1.1);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    margin-bottom: var(--sp-5);
   }
   .site-nav__brand {
     display: inline-flex;
     align-items: center;
     gap: var(--sp-2);
+    flex-shrink: 0;
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: 0.75rem;
     color: var(--ink);
     font-family: var(--font-mono);
-    font-weight: 500;
+    font-weight: 600;
     font-size: var(--fs-sm);
     text-decoration: none;
     letter-spacing: -0.01em;
+    transition: background 0.18s ease, color 0.18s ease;
+  }
+  .site-nav__brand:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
   }
   .site-nav__mark {
-    width: 8px;
-    height: 8px;
+    width: 9px;
+    height: 9px;
     background: var(--accent);
-    border-radius: 1px;
+    border-radius: 3px;
     display: inline-block;
   }
   .site-nav__items {
     display: flex;
     align-items: center;
-    gap: var(--sp-4);
+    gap: var(--sp-1);
     list-style: none;
     margin: 0;
     padding: 0;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .site-nav__items::-webkit-scrollbar {
+    display: none;
   }
   .site-nav__link {
     position: relative;
     display: inline-block;
-    padding: var(--sp-2) 0;
+    white-space: nowrap;
+    padding: 0.45rem 0.85rem;
+    border-radius: 0.75rem;
     color: var(--ink-soft);
     font-size: var(--fs-sm);
+    font-weight: 500;
     text-decoration: none;
-    transition: color 0.15s ease;
+    transition: color 0.18s ease, background 0.18s ease;
   }
   .site-nav__link:hover {
     color: var(--ink);
+    background: var(--bg-soft);
   }
   .site-nav__link.is-active {
-    color: var(--ink);
-  }
-  .site-nav__link.is-active::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -2px;
-    height: 2px;
-    background: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 600;
   }
   .site-nav__link:focus-visible {
     outline: 2px solid var(--link);
-    outline-offset: 4px;
-    border-radius: 2px;
+    outline-offset: 2px;
   }
   .lock {
-    margin-left: 0.2rem;
-    font-size: 0.75em;
-    opacity: 0.7;
+    margin-left: 0.28rem;
+    vertical-align: -1px;
+    opacity: 0.65;
   }
-  @media (max-width: 560px) {
+  @media (max-width: 700px) {
     .site-nav {
-      gap: var(--sp-3);
-      padding: 0 var(--sp-3);
+      gap: var(--sp-2);
+      padding: 0 var(--sp-2);
     }
-    .site-nav__items {
-      gap: var(--sp-3);
+    .site-nav__brand-text {
+      display: none;
     }
     .site-nav__link {
+      padding: 0.4rem 0.65rem;
       font-size: var(--fs-xs);
     }
   }

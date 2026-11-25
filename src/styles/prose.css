@@ -41,6 +41,15 @@
   text-wrap: balance;
 }
 
+/* Firefly 风格：hover 标题时显示锚点提示 */
+.prose h1:hover::after,
+.prose h2:hover::after,
+.prose h3:hover::after {
+  content: " #";
+  color: var(--accent-line);
+  font-weight: 500;
+}
+
 .prose h3 {
   margin: 1.75rem 0 0.65rem;
   font-size: 1.15rem;
@@ -104,7 +113,8 @@
 .prose blockquote {
   margin: 1.25rem 0;
   padding: 0.9rem 1.15rem;
-  border-radius: 10px;
+  border-radius: 0.75rem;
+  border-left: 4px solid var(--accent);
   background: var(--accent-soft);
   color: var(--ink-soft);
   font-style: normal;
@@ -124,9 +134,9 @@
 .prose img {
   max-width: 100%;
   height: auto;
-  border-radius: 14px;
+  border-radius: var(--radius);
   border: 1px solid var(--line);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-sm);
 }
 
 .prose table {
@@ -161,18 +171,29 @@
   white-space: break-spaces;
 }
 
-/* 代码块容器（Shiki 会往 pre 上写背景色） */
+/* 代码块容器（Shiki 双主题：light/dark 变量切换） */
 .prose pre {
   margin: 1.35rem 0;
   padding: 1rem 1.15rem;
-  border-radius: 12px;
+  border-radius: 0.75rem;
   border: 1px solid var(--code-border);
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   font-family: var(--font-mono);
   font-size: 0.86rem;
   line-height: 1.65;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.prose pre.astro-code,
+.prose pre.astro-code span {
+  color: var(--shiki-light);
+  background-color: var(--shiki-light-bg);
+}
+
+html[data-theme="dark"] .prose pre.astro-code,
+html[data-theme="dark"] .prose pre.astro-code span {
+  color: var(--shiki-dark);
+  background-color: var(--shiki-dark-bg);
 }
 
 .prose pre code {

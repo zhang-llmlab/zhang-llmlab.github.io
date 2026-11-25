@@ -68,11 +68,8 @@ const seriesSet = new Set(posts.map((p) => p.data.series).filter(Boolean));
   .notes-list {
     display: flex;
     flex-direction: column;
+    gap: var(--sp-3);
     margin-top: var(--sp-4);
-  }
-  /* Hairline between category wrappers (NoteRow's own .note-row+.note-row selector doesn't reach across the wrappers) */
-  .notes-list > div + div {
-    border-top: 1px solid var(--line);
   }
   .empty-state {
     margin: var(--sp-6) 0;

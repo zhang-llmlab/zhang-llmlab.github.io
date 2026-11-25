@@ -55,7 +55,7 @@ function fmtYmd(d?: Date) {
 ---
 
 <BaseLayout title={title} description={description} noindex={noindex}>
-  <article class="post" {...(noindex ? { "data-pagefind-ignore": "" } : {})}>
+  <article class="post onload-animation" style="--onload-delay: 1" {...(noindex ? { "data-pagefind-ignore": "" } : {})}>
     <header class="post-header">
       <p class="post-header__meta">
         {pubDate && <><time datetime={pubDate.toISOString()}>{fmtYmd(pubDate)}</time><span class="dot">·</span></>}
@@ -143,7 +143,14 @@ function fmtYmd(d?: Date) {
 </BaseLayout>
 
 <style>
-  .post { padding: var(--sp-5) 0 var(--sp-6); }
+  /* Firefly 式文章卡片 */
+  .post {
+    padding: clamp(1.25rem, 3.5vw, 2.5rem);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+  }
 
   .post-header { margin-bottom: var(--sp-6); }
   .post-header__meta {
@@ -156,9 +163,10 @@ function fmtYmd(d?: Date) {
   .post-header__meta .dot { margin: 0 var(--sp-2); }
   .stat-num { color: var(--accent); }
   .post-header__rule {
-    width: 8em;
-    height: 1px;
-    background: var(--accent-line);
+    width: 3rem;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--accent);
     margin-bottom: var(--sp-4);
   }
   .post-header__title {
@@ -215,9 +223,12 @@ function fmtYmd(d?: Date) {
   .post-main { min-width: 0; }
 
   .series-nav {
-    margin-top: var(--sp-6);
-    padding-top: var(--sp-5);
-    border-top: 1px solid var(--line);
+    margin-top: var(--sp-5);
+    padding: var(--sp-5);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
   }
   .series-nav__meta {
     margin: 0 0 var(--sp-2);
@@ -240,12 +251,12 @@ function fmtYmd(d?: Date) {
   .series-nav__list a {
     display: flex; gap: var(--sp-3); align-items: baseline;
     padding: var(--sp-2) var(--sp-3);
-    border-radius: 6px;
+    border-radius: 0.55rem;
     color: var(--ink-soft);
     text-decoration: none;
     transition: color 0.15s ease, background 0.15s ease;
   }
-  .series-nav__list a:hover { color: var(--ink); }
+  .series-nav__list a:hover { color: var(--ink); background: var(--bg-soft); }
   .series-nav__list a.is-active {
     color: var(--ink);
     background: var(--accent-soft);
@@ -261,9 +272,12 @@ function fmtYmd(d?: Date) {
   .series-nav__ptitle { font-size: var(--fs-sm); }
 
   .series-pager {
-    margin-top: var(--sp-5);
-    padding-top: var(--sp-5);
-    border-top: 1px solid var(--line);
+    margin-top: var(--sp-4);
+    padding: var(--sp-4) var(--sp-5);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
     display: grid;
     grid-template-columns: 1fr 1px 1fr;
     gap: var(--sp-4);

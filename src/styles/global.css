@@ -1,24 +1,31 @@
+/* ─────────────────────────────────────────────────────────────
+   Firefly-style theme（参考 firefly.cuteleaf.cn / Fuwari）
+   浅色默认 · 琥珀橙主色 · 圆角卡片 · 悬浮导航
+   ───────────────────────────────────────────────────────────── */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* ── Canonical palette (Ink & Phosphor) ─────────────────── */
-  --bg:          oklch(15% 0.008 245);
-  --bg-elevated: oklch(19% 0.010 245);
-  --bg-soft:     oklch(23% 0.012 245);
+  /* 主色相：琥珀橙（Firefly 默认暖色系） */
+  --hue: 50;
 
-  --ink:      oklch(93% 0.015 85);
-  --ink-soft: oklch(72% 0.015 85);
-  --ink-mute: oklch(52% 0.012 85);
+  /* ── Light palette ─────────────────────────────────────── */
+  --bg:          oklch(96% 0.008 70);
+  --bg-elevated: oklch(99.5% 0.003 70);
+  --bg-soft:     oklch(93% 0.012 70);
 
-  --accent:      oklch(68% 0.14 45);
-  --accent-soft: oklch(68% 0.14 45 / 0.14);
-  --accent-line: oklch(68% 0.14 45 / 0.35);
+  --ink:      oklch(26% 0.02 55);
+  --ink-soft: oklch(42% 0.02 55);
+  --ink-mute: oklch(56% 0.015 55);
 
-  --link:       oklch(74% 0.11 195);
-  --link-hover: oklch(82% 0.12 195);
+  --accent:      oklch(60% 0.17 var(--hue));
+  --accent-soft: oklch(60% 0.17 var(--hue) / 0.12);
+  --accent-line: oklch(60% 0.17 var(--hue) / 0.35);
 
-  --line:        oklch(35% 0.008 245 / 0.55);
-  --line-strong: oklch(45% 0.010 245 / 0.75);
+  --link:       oklch(55% 0.16 var(--hue));
+  --link-hover: oklch(47% 0.17 var(--hue));
+
+  --line:        oklch(60% 0.01 55 / 0.25);
+  --line-strong: oklch(50% 0.012 55 / 0.4);
 
   /* ── Typography ─────────────────────────────────────────── */
   --font-sans: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB",
@@ -42,20 +49,21 @@
   --sp-7: 3rem;
   --sp-8: 4rem;
 
-  /* ── Radii ─────────────────────────────────────────────── */
-  --radius:    14px;
-  --radius-lg: 18px;
+  /* ── Radii（Firefly 大圆角卡片） ───────────────────────── */
+  --radius:    1rem;
+  --radius-lg: 1.25rem;
 
-  /* ── Shadows (impeccable polish kept these tight) ──────── */
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
-  --shadow-md: 0 8px 20px rgba(0, 0, 0, 0.4), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  /* ── Shadows（柔和弥散） ───────────────────────────────── */
+  --shadow-sm: 0 2px 10px rgba(60, 40, 10, 0.06), 0 1px 3px rgba(60, 40, 10, 0.05);
+  --shadow-md: 0 10px 28px rgba(60, 40, 10, 0.12), 0 3px 8px rgba(60, 40, 10, 0.06);
 
   /* ── Misc ──────────────────────────────────────────────── */
-  --focus:     oklch(74% 0.11 195 / 0.5);   /* link color at 50% */
+  --focus:     oklch(60% 0.17 var(--hue) / 0.5);
   --ease-out:  cubic-bezier(0.22, 1, 0.36, 1);
-  --content-max: 1800px;
+  --content-max: 1200px;
+  --nav-height: 3.5rem;
 
-  /* ── Legacy aliases (kept until Task 6 cleanup) ────────── */
+  /* ── Legacy aliases（组件仍引用这些名字） ─────────────── */
   --text:          var(--ink);
   --text-soft:     var(--ink-soft);
   --text-muted:    var(--ink-mute);
@@ -63,14 +71,14 @@
   --brand-hover:   var(--link-hover);
   --brand-2:       var(--link);
   --card:          var(--bg-elevated);
-  --card-hover:    var(--bg-soft);
-  --card-shine:    linear-gradient(165deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 42%);
-  --code-bg:       oklch(11% 0.008 245);
+  --card-hover:    var(--bg-elevated);
+  --card-shine:    none;
+  --code-bg:       oklch(97% 0.005 70);
   --code-border:   var(--line);
   --code-inline-bg:     var(--accent-soft);
   --code-inline-border: var(--accent-line);
-  --code-inline-fg:     var(--ink);
-  --body-bg: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg) 30%, var(--bg) 100%);
+  --code-inline-fg:     oklch(45% 0.14 var(--hue));
+  --body-bg: var(--bg);
   --sidebar-card-bg:      var(--bg-elevated);
   --sidebar-card-border:  var(--line);
   --sidebar-card-shadow:  var(--shadow-sm);
@@ -81,43 +89,34 @@
   --sidebar-social-bg:    var(--bg-soft);
 }
 
-html[data-theme="light"] {
-  color-scheme: light;
+html[data-theme="dark"] {
+  color-scheme: dark;
 
-  --bg:          oklch(97% 0.005 90);
-  --bg-elevated: oklch(99% 0.003 90);
-  --bg-soft:     oklch(94% 0.008 90);
+  --bg:          oklch(17% 0.015 260);
+  --bg-elevated: oklch(22% 0.015 260);
+  --bg-soft:     oklch(27% 0.016 260);
 
-  --ink:      oklch(22% 0.015 245);
-  --ink-soft: oklch(40% 0.015 245);
-  --ink-mute: oklch(52% 0.012 245);
+  --ink:      oklch(92% 0.01 80);
+  --ink-soft: oklch(76% 0.012 80);
+  --ink-mute: oklch(58% 0.012 80);
 
-  --accent:      oklch(52% 0.14 40);
-  --accent-soft: oklch(52% 0.14 40 / 0.10);
-  --accent-line: oklch(52% 0.14 40 / 0.30);
+  --accent:      oklch(76% 0.14 var(--hue));
+  --accent-soft: oklch(76% 0.14 var(--hue) / 0.14);
+  --accent-line: oklch(76% 0.14 var(--hue) / 0.35);
 
-  --link:       oklch(48% 0.12 210);
-  --link-hover: oklch(40% 0.14 210);
+  --link:       oklch(79% 0.12 var(--hue));
+  --link-hover: oklch(86% 0.12 var(--hue));
 
-  --line:        oklch(60% 0.008 245 / 0.30);
-  --line-strong: oklch(50% 0.010 245 / 0.45);
+  --line:        oklch(48% 0.015 260 / 0.45);
+  --line-strong: oklch(58% 0.015 260 / 0.6);
 
-  --shadow-sm: 0 2px 6px rgba(0, 40, 30, 0.08), 0 1px 0 rgba(255, 255, 255, 0.8) inset;
-  --shadow-md: 0 6px 16px rgba(0, 40, 30, 0.1);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.3), 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
 
-  --focus: oklch(48% 0.12 210 / 0.45);
+  --focus: oklch(76% 0.14 var(--hue) / 0.5);
 
-  /* Legacy aliases (light mode) */
-  --code-bg:       oklch(94% 0.005 90);
-  --body-bg: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg) 60%, var(--bg) 100%);
-  --sidebar-card-bg:      var(--bg-elevated);
-  --sidebar-card-border:  var(--line);
-  --sidebar-card-shadow:  var(--shadow-sm);
-  --sidebar-title:        var(--ink);
-  --sidebar-muted:        var(--ink-soft);
-  --sidebar-divider:      var(--line);
-  --sidebar-badge-bg:     var(--bg-soft);
-  --sidebar-social-bg:    var(--bg-soft);
+  --code-bg:       oklch(14% 0.012 260);
+  --code-inline-fg: oklch(82% 0.11 var(--hue));
 }
 
 *,
@@ -128,6 +127,7 @@ html[data-theme="light"] {
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--nav-height) + 1.5rem);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -137,17 +137,16 @@ html {
 }
 
 body.is-full-width {
-  scroll-padding-top: 4.75rem;
+  scroll-padding-top: calc(var(--nav-height) + 1.5rem);
 }
 
 body {
   margin: 0;
-  font-family: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 1.02rem;
   line-height: 1.65;
   letter-spacing: 0.01em;
   background: var(--body-bg);
-  background-attachment: fixed;
   color: var(--text);
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
@@ -155,8 +154,28 @@ body {
 }
 
 ::selection {
-  background: rgba(201, 169, 98, 0.32);
+  background: var(--accent-soft);
   color: var(--text);
+}
+
+/* ── 滚动条（Firefly 风格：细、圆角、主色 hover） ────────── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-line);
 }
 
 a {
@@ -173,13 +192,13 @@ button:focus-visible {
 .container {
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: 1.35rem 1.4rem 2.75rem;
+  padding: 1rem 1.25rem 2.75rem;
 }
 
 .layout-with-sidebar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 300px);
-  gap: 1.5rem;
+  gap: 1.25rem;
   align-items: start;
 }
 
@@ -193,29 +212,20 @@ button:focus-visible {
   }
 }
 
-html[data-theme="light"] .nav--overlay--peek {
-  background: rgba(255, 255, 255, 0.9);
-  border-bottom-color: var(--line);
-  box-shadow: 0 6px 24px rgba(0, 40, 30, 0.08);
-}
-
+/* ── 页面过渡（保留 ViewTransitions） ────────────────────── */
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-old(root) {
-    animation: vt-out 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: vt-out 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   ::view-transition-new(root) {
-    animation: vt-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: vt-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
 
 @keyframes vt-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 @keyframes vt-in {
@@ -236,23 +246,37 @@ html[data-theme="light"] .nav--overlay--peek {
   }
 }
 
+/* ── 入场动画（Fuwari onload-animation，逐级延迟） ───────── */
+@keyframes onload-fade-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.onload-animation {
+  animation: onload-fade-slide-up 0.55s var(--ease-out) both;
+  animation-delay: calc(var(--onload-delay, 0) * 90ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onload-animation {
+    animation: none;
+  }
+}
+
+/* ── 卡片 ────────────────────────────────────────────────── */
 .card {
   position: relative;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background-image: var(--card-shine), linear-gradient(180deg, var(--card) 0%, var(--card) 100%);
-  background-color: transparent;
+  background: var(--card);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
-}
-
-.card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 a.card {
@@ -260,13 +284,11 @@ a.card {
   transition:
     border-color 0.28s var(--ease-out),
     box-shadow 0.28s var(--ease-out),
-    transform 0.28s var(--ease-out),
-    background 0.28s var(--ease-out);
+    transform 0.28s var(--ease-out);
 }
 
 a.card:hover {
-  border-color: var(--line-strong);
-  background-image: var(--card-shine), linear-gradient(180deg, var(--card-hover) 0%, var(--card-hover) 100%);
+  border-color: var(--accent-line);
   box-shadow: var(--shadow-md);
   transform: translateY(-4px);
 }
@@ -279,14 +301,15 @@ a.card:active {
   color: var(--text-soft);
 }
 
+/* ── 标签（圆角胶囊） ────────────────────────────────────── */
 .tag {
   display: inline-flex;
   align-items: center;
   min-height: 32px;
-  padding: 0.3rem 0.75rem;
+  padding: 0.3rem 0.85rem;
   border-radius: 999px;
-  border: 1px solid var(--line);
-  background: rgba(201, 169, 98, 0.07);
+  border: 1px solid transparent;
+  background: var(--bg-soft);
   color: var(--text-soft);
   font-size: 0.82rem;
   font-weight: 500;
@@ -298,16 +321,16 @@ a.card:active {
 }
 
 a.tag:hover {
-  border-color: rgba(201, 169, 98, 0.42);
-  color: var(--text);
-  background: rgba(201, 169, 98, 0.12);
+  border-color: var(--accent-line);
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .tag-chip {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
-  border-radius: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
   background: var(--bg-soft);
   color: var(--ink-mute);
   font-family: var(--font-mono);
@@ -315,12 +338,13 @@ a.tag:hover {
   line-height: 1.6;
   border: 1px solid transparent;
   text-decoration: none;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
 a.tag-chip:hover {
   color: var(--accent);
   border-color: var(--accent-line);
+  background: var(--accent-soft);
 }
 
 a.tag-chip:focus-visible {
@@ -357,12 +381,12 @@ a.tag-chip:focus-visible {
 .section-head h2::before {
   content: "";
   display: inline-block;
-  width: 0.4em;
-  height: 0.4em;
+  width: 0.28em;
+  height: 0.95em;
   margin-right: 0.55em;
-  border-radius: 50%;
+  border-radius: 999px;
   background: var(--brand);
-  transform: translateY(-0.14em);
+  transform: translateY(0.14em);
 }
 
 .section-head a {

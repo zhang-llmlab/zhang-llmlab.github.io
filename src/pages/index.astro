@@ -1,10 +1,8 @@
 ---
 import { getCollection } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
-import SiteHeader from "../components/SiteHeader.astro";
 import NoteRow from "../components/NoteRow.astro";
 import { SERIES_META } from "../lib/series-meta";
-import { PROFILE } from "../site.config";
 
 const allPosts = (await getCollection("posts")).filter((p) => !p.data.draft);
 
@@ -35,23 +33,32 @@ const seriesMatrix = seriesSlugs.map((slug) => {
 
 const totalPosts = allPosts.length;
 const totalSeries = seriesSlugs.length;
+
+function formatYmd(d: Date) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+const updatedDate = latestUpdated instanceof Date ? latestUpdated : new Date(latestUpdated);
+const tagline = "机器学习、深度学习、大语言模型、Agent 工程、Harness——一位工程师沿 AI 系统的脉络，记录每一层的原理、取舍与实现。";
 ---
 
-<BaseLayout title="zhang-llmlab | 首页" description="机器学习、深度学习、大语言模型、Agent 工程、Harness——一位工程师沿 AI 系统的脉络，记录每一层的原理、取舍与实现。" fullWidth>
-  <div class="home-layout">
-    <SiteHeader
-      title="zhang-llmlab"
-      tagline="机器学习、深度学习、大语言模型、Agent 工程、Harness——一位工程师沿 AI 系统的脉络，记录每一层的原理、取舍与实现。"
-      postCount={totalPosts}
-      seriesCount={totalSeries}
-      latestUpdated={latestUpdated instanceof Date ? latestUpdated : new Date(latestUpdated)}
-    />
-
-    <section class="home-block" aria-labelledby="block-series">
-      <div class="home-block__head">
-        <h2 id="block-series" class="home-block__title">专题矩阵</h2>
-        <a class="home-block__more" href="/series">全部专题 →</a>
-      </div>
+<BaseLayout
+  title="zhang-llmlab | 首页"
+  description={tagline}
+  banner={{
+    title: "zhang-llmlab",
+    subtitle: tagline,
+    meta: `${totalPosts} 篇笔记 · ${totalSeries} 个专题 · 最后更新 ${formatYmd(updatedDate)}`
+  }}
+>
+  <section class="home-block onload-animation" style="--onload-delay: 2" aria-labelledby="block-series">
+    <div class="home-block__head">
+      <h2 id="block-series" class="home-block__title">专题矩阵</h2>
+      <a class="home-block__more" href="/series">全部专题 →</a>
+    </div>
+    <div class="series-panel">
       <div class="series-grid">
         {seriesMatrix.map((s) => (
           <a class="series-cell" href={`/series/${encodeURIComponent(s.slug)}`}>
@@ -59,7 +66,6 @@ const totalSeries = seriesSlugs.length;
               <span class="series-cell__slug">{s.slug}</span>
               <span class="series-cell__count">{s.count} 篇</span>
             </div>
-            <div class="series-cell__rule" aria-hidden="true"></div>
             <h3 class="series-cell__title">{s.title}</h3>
             {s.topThree.length > 0 && (
               <ul class="series-cell__list">
@@ -77,59 +83,38 @@ const totalSeries = seriesSlugs.length;
           </a>
         ))}
       </div>
-    </section>
+    </div>
+  </section>
 
-    <section class="home-block" aria-labelledby="block-latest">
-      <div class="home-block__head">
-        <h2 id="block-latest" class="home-block__title">最新笔记</h2>
-        <a class="home-block__more" href="/posts">全部 {totalPosts} 篇 →</a>
-      </div>
-      <div class="notes-list">
-        {latest.map((p) => (
-          <NoteRow
-            slug={p.slug}
-            title={p.data.title}
-            description={p.data.description}
-            pubDate={p.data.pubDate}
-            category={p.data.category}
-            series={p.data.series}
-            seriesOrder={p.data.seriesOrder}
-            tags={p.data.tags}
-            variant="index"
-          />
-        ))}
-      </div>
-    </section>
-
-    <section class="home-block about-block" aria-labelledby="block-about">
-      <div class="about-card">
-        <img class="about-card__avatar" src={PROFILE.avatar} alt="" width="56" height="56" />
-        <div class="about-card__body">
-          <p class="about-card__name">{PROFILE.name}</p>
-          <p class="about-card__bio">工程师 · 记录学习、复盘、工具用法</p>
-          <p class="about-card__fields">
-            <span class="about-card__label">领域：</span>AI 算法<span class="dot">·</span>Agent 工程
-          </p>
-          <p class="about-card__links">
-            {PROFILE.social.github && <a href={PROFILE.social.github}>GitHub</a>}
-            {PROFILE.social.github && <span class="dot">·</span>}
-            <a href="/rss.xml">RSS</a>
-          </p>
-        </div>
-      </div>
-    </section>
-  </div>
+  <section class="home-block onload-animation" style="--onload-delay: 3" aria-labelledby="block-latest">
+    <div class="home-block__head">
+      <h2 id="block-latest" class="home-block__title">最新笔记</h2>
+      <a class="home-block__more" href="/posts">全部 {totalPosts} 篇 →</a>
+    </div>
+    <div class="notes-list">
+      {latest.map((p) => (
+        <NoteRow
+          slug={p.slug}
+          title={p.data.title}
+          description={p.data.description}
+          pubDate={p.data.pubDate}
+          category={p.data.category}
+          series={p.data.series}
+          seriesOrder={p.data.seriesOrder}
+          tags={p.data.tags}
+          variant="index"
+        />
+      ))}
+    </div>
+  </section>
 </BaseLayout>
 
 <style>
-  .home-layout {
-    max-width: 920px;
-    margin: 0 auto;
-    padding-inline: var(--sp-2);
-  }
-
   .home-block {
-    margin-top: var(--sp-7);
+    margin-top: var(--sp-6);
+  }
+  .home-block:first-child {
+    margin-top: var(--sp-2);
   }
 
   .home-block__head {
@@ -137,17 +122,25 @@ const totalSeries = seriesSlugs.length;
     justify-content: space-between;
     align-items: baseline;
     gap: var(--sp-4);
-    margin-bottom: var(--sp-5);
-    padding-bottom: var(--sp-3);
-    border-bottom: 1px solid var(--line);
+    margin-bottom: var(--sp-4);
   }
 
   .home-block__title {
     margin: 0;
     font-size: var(--fs-xl);
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--ink);
+  }
+  .home-block__title::before {
+    content: "";
+    display: inline-block;
+    width: 0.26em;
+    height: 0.9em;
+    margin-right: 0.5em;
+    border-radius: 999px;
+    background: var(--accent);
+    transform: translateY(0.12em);
   }
 
   .home-block__more {
@@ -155,33 +148,49 @@ const totalSeries = seriesSlugs.length;
     font-size: var(--fs-sm);
     color: var(--link);
     text-decoration: none;
-    transition: color 0.15s ease;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    transition: color 0.15s ease, background 0.15s ease;
   }
   .home-block__more:hover {
-    color: var(--link-hover);
+    color: var(--accent);
+    background: var(--accent-soft);
   }
 
-  /* ── Series matrix ─────────────────────────────────── */
+  /* ── Series matrix（卡片面板内的软色块） ─────────── */
+  .series-panel {
+    padding: var(--sp-4);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+  }
   .series-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: var(--sp-4);
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--sp-3);
   }
   .series-cell {
     display: flex;
     flex-direction: column;
     gap: var(--sp-3);
-    padding: var(--sp-5);
-    border: 1px solid var(--line);
+    padding: var(--sp-4);
+    border: 1px solid transparent;
     border-radius: var(--radius);
     color: inherit;
     text-decoration: none;
-    background: var(--bg-elevated);
-    transition: border-color 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+    background: var(--bg-soft);
+    transition:
+      border-color 0.2s var(--ease-out),
+      background 0.2s var(--ease-out),
+      transform 0.2s var(--ease-out),
+      box-shadow 0.2s var(--ease-out);
   }
   .series-cell:hover {
     border-color: var(--accent-line);
+    background: var(--accent-soft);
     transform: translateY(-2px);
+    box-shadow: var(--shadow-sm);
   }
   .series-cell:focus-visible {
     outline: 2px solid var(--link);
@@ -195,21 +204,17 @@ const totalSeries = seriesSlugs.length;
     font-size: var(--fs-sm);
   }
   .series-cell__slug {
-    color: var(--ink);
+    color: var(--accent);
+    font-weight: 600;
     letter-spacing: -0.01em;
   }
   .series-cell__count {
     color: var(--ink-mute);
   }
-  .series-cell__rule {
-    width: 2ch;
-    height: 1px;
-    background: var(--accent-line);
-  }
   .series-cell__title {
     margin: 0;
     font-size: var(--fs-lg);
-    font-weight: 600;
+    font-weight: 700;
     color: var(--ink);
     letter-spacing: -0.01em;
     line-height: 1.35;
@@ -249,89 +254,22 @@ const totalSeries = seriesSlugs.length;
     color: var(--link);
   }
 
-  /* ── Latest notes list (uses NoteRow) ─────────────── */
+  /* ── Latest notes list（NoteRow 卡片） ─────────────── */
   .notes-list {
     display: flex;
     flex-direction: column;
-  }
-
-  /* ── About block ─────────────────────────────────── */
-  .about-block {
-    margin-bottom: var(--sp-6);
-  }
-  .about-card {
-    display: flex;
-    gap: var(--sp-4);
-    max-width: 640px;
-    padding: var(--sp-5);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--bg-elevated);
-  }
-  .about-card__avatar {
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    flex-shrink: 0;
-    border: 1px solid var(--line);
-  }
-  .about-card__body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-2);
-    min-width: 0;
-  }
-  .about-card__name {
-    margin: 0;
-    font-size: var(--fs-lg);
-    font-weight: 700;
-    color: var(--ink);
-  }
-  .about-card__bio {
-    margin: 0;
-    font-size: var(--fs-sm);
-    color: var(--ink-soft);
-  }
-  .about-card__fields {
-    margin: 0;
-    font-family: var(--font-mono);
-    font-size: var(--fs-sm);
-    color: var(--ink-soft);
-  }
-  .about-card__label {
-    color: var(--ink-mute);
-  }
-  .about-card__links {
-    margin: 0;
-    font-family: var(--font-mono);
-    font-size: var(--fs-sm);
-  }
-  .about-card__links a {
-    color: var(--link);
-    text-decoration: none;
-    transition: color 0.15s ease;
-  }
-  .about-card__links a:hover {
-    color: var(--link-hover);
-  }
-  .about-card .dot,
-  .about-card__fields .dot {
-    margin: 0 var(--sp-2);
-    color: var(--ink-mute);
+    gap: var(--sp-3);
   }
 
   @media (max-width: 560px) {
-    .home-layout {
-      padding-inline: 0;
-    }
     .home-block {
-      margin-top: var(--sp-6);
+      margin-top: var(--sp-5);
     }
     .home-block__head {
       flex-wrap: wrap;
     }
-    .about-card {
-      padding: var(--sp-4);
+    .series-panel {
+      padding: var(--sp-3);
     }
   }
 </style>

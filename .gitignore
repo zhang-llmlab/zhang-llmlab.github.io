@@ -5,3 +5,6 @@ dist/
 .agents/.dev.vars
 .dev.vars
 .wrangler/
+
+# 本地视觉验证产物
+.verify-shots/
