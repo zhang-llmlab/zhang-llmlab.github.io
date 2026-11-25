@@ -16,6 +16,10 @@ interface Props {
   noindex?: boolean;
   /** Firefly 式全宽头图：传入后导航卡片压在头图下沿 */
   banner?: { title: string; subtitle?: string; meta?: string };
+  /** 宽容器（文章页）：放大内容显示区域，减少宽屏两侧留白 */
+  wide?: boolean;
+  /** 隐藏右侧边栏（文章页由左侧目录取代） */
+  hideSidebar?: boolean;
 }
 
 const {
@@ -23,10 +27,12 @@ const {
   description = SITE.description,
   fullWidth = false,
   noindex = false,
-  banner
+  banner,
+  wide = false,
+  hideSidebar = false
 } = Astro.props;
 
-const sidebarData = fullWidth
+const sidebarData = fullWidth || hideSidebar
   ? { series: [] as [string, number][], keywords: [] as [string, number][] }
   : await getSidebarData();
 ---
@@ -109,13 +115,23 @@ const sidebarData = fullWidth
     }
     {
       fullWidth ? (
-        <div class:list={["container", "layout-page", { "has-banner": !!banner }]}>
+        <div class:list={["container", "layout-page", { "has-banner": !!banner, "container--wide": wide }]}>
           <Nav currentPath={Astro.url.pathname} />
           <slot />
           <SiteFooter />
         </div>
+      ) : hideSidebar ? (
+        <div class:list={["container", "layout-page", { "has-banner": !!banner, "container--wide": wide }]}>
+          <Nav currentPath={Astro.url.pathname} />
+          <div class="layout-post">
+            <div class="layout-main">
+              <slot />
+            </div>
+          </div>
+          <SiteFooter />
+        </div>
       ) : (
-        <div class:list={["container", "layout-page", { "has-banner": !!banner }]}>
+        <div class:list={["container", "layout-page", { "has-banner": !!banner, "container--wide": wide }]}>
           <Nav currentPath={Astro.url.pathname} />
           <div class="layout-with-sidebar">
             <div class="layout-main">

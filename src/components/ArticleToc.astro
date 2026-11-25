@@ -3,74 +3,288 @@ import type { MarkdownHeading } from "astro";
 
 interface Props {
   headings: MarkdownHeading[];
-  variant?: "sidebar" | "inline";
+  variant?: "drawer" | "inline";
 }
-const { headings, variant = "sidebar" } = Astro.props;
+const { headings, variant = "drawer" } = Astro.props;
 ---
 
-<nav class:list={["article-toc", `article-toc--${variant}`]} aria-label="目录">
-  <p class="article-toc__title">目录</p>
-  <ol class="article-toc__list">
-    {headings.map((h) => (
-      <li
-        class:list={["article-toc__item", `article-toc__item--d${h.depth}`]}
-        style={`--toc-depth: ${Math.max(0, h.depth - 1)}`}
-      >
-        <a href={`#${h.slug}`} data-toc-link={h.slug}>
-          <span class="article-toc__marker" aria-hidden="true">·</span>
-          <span class="article-toc__text">{h.text}</span>
-        </a>
-      </li>
-    ))}
-  </ol>
-</nav>
+{variant === "drawer" ? (
+  <nav class="article-toc article-toc--drawer" aria-label="文章目录">
+    <div class="article-toc__head">
+      <p class="article-toc__title">文章目录</p>
+      <button type="button" class="article-toc__close" data-toc-close aria-label="关闭目录">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18"></path>
+        </svg>
+      </button>
+    </div>
+    <ol class="article-toc__list">
+      {headings.map((h) => (
+        <li
+          class:list={["article-toc__item", `article-toc__item--d${h.depth}`]}
+          style={`--toc-depth: ${Math.max(0, h.depth - 1)}`}
+        >
+          <a href={`#${h.slug}`} data-toc-link={h.slug}>
+            {h.depth === 1
+              ? <span class="article-toc__num" aria-hidden="true"></span>
+              : <span class="article-toc__dot" aria-hidden="true"></span>}
+            <span class="article-toc__text">{h.text}</span>
+          </a>
+        </li>
+      ))}
+    </ol>
+  </nav>
+) : (
+  <nav class="article-toc article-toc--inline" aria-label="目录">
+    <p class="article-toc__title">目录</p>
+    <ol class="article-toc__list">
+      {headings.map((h) => (
+        <li
+          class:list={["article-toc__item", `article-toc__item--d${h.depth}`]}
+          style={`--toc-depth: ${Math.max(0, h.depth - 1)}`}
+        >
+          <a href={`#${h.slug}`} data-toc-link={h.slug}>
+            {h.depth === 1
+              ? <span class="article-toc__num" aria-hidden="true"></span>
+              : <span class="article-toc__dot" aria-hidden="true"></span>}
+            <span class="article-toc__text">{h.text}</span>
+          </a>
+        </li>
+      ))}
+    </ol>
+  </nav>
+)}
+{variant === "drawer" && <div class="toc-scrim" data-toc-scrim aria-hidden="true"></div>}
 
 <style>
-  .article-toc { font-size: var(--fs-sm); line-height: 1.5; }
-  .article-toc__title {
-    margin: 0 0 var(--sp-3);
-    font-family: var(--font-mono);
-    font-weight: 500;
-    font-size: var(--fs-xs);
-    color: var(--ink-mute);
-  }
-  .article-toc__list {
-    margin: 0; padding: 0; list-style: none;
-    display: flex; flex-direction: column; gap: 2px;
-  }
-  .article-toc__item {
-    padding-left: calc(var(--toc-depth, 0) * 0.85rem);
-  }
-  .article-toc__item a {
-    display: flex; gap: var(--sp-2); align-items: baseline;
-    color: var(--ink-soft);
-    text-decoration: none;
-    padding: 2px 0;
-    transition: color 0.15s ease;
-  }
-  .article-toc__item a:hover { color: var(--ink); }
-  .article-toc__item a.is-current { color: var(--accent); }
-  .article-toc__marker {
-    flex-shrink: 0;
-    font-family: var(--font-mono);
-    color: var(--ink-mute);
-    line-height: 1;
-  }
-  .article-toc__item a.is-current .article-toc__marker { color: var(--accent); }
-
-  .article-toc--sidebar {
-    position: sticky;
-    top: calc(var(--nav-height) + var(--sp-5));
-    max-height: calc(100vh - var(--nav-height) - var(--sp-7));
-    overflow-y: auto;
-    padding-right: var(--sp-2);
-  }
-  .article-toc--inline {
-    margin: var(--sp-4) 0 var(--sp-5);
-    padding: var(--sp-4);
+  /* ── Firefly 式目录卡片 ─────────────────────────────── */
+  .article-toc {
+    font-size: var(--fs-sm);
+    line-height: 1.5;
+    background: var(--card);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--bg-elevated);
+    box-shadow: var(--shadow-sm);
+    padding: var(--sp-4);
+  }
+  .article-toc__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-3);
+  }
+  .article-toc__title {
+    margin: 0;
+    font-size: var(--fs-base);
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+  }
+  .article-toc__title::before {
+    content: "";
+    display: inline-block;
+    width: 0.26em;
+    height: 0.9em;
+    margin-right: 0.5em;
+    border-radius: 999px;
+    background: var(--accent);
+    transform: translateY(0.12em);
+  }
+  .article-toc__close {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: none;
+    border-radius: 0.55rem;
+    background: transparent;
+    color: var(--ink-mute);
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .article-toc__close:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .article-toc__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: toc;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .article-toc__item--d1 {
+    counter-increment: toc;
+    margin-top: var(--sp-2);
+  }
+  .article-toc__item--d1:first-child {
+    margin-top: 0;
+  }
+  .article-toc__item {
+    padding-left: calc(var(--toc-depth, 0) * 0.9rem);
+  }
+  .article-toc__item a {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    color: var(--ink-soft);
+    text-decoration: none;
+    padding: 0.34rem 0.6rem;
+    border-radius: 0.6rem;
+    transition: color 0.15s ease, background 0.15s ease;
+  }
+  .article-toc__item a:hover {
+    color: var(--ink);
+    background: var(--bg-soft);
+  }
+  .article-toc__item a.is-current {
+    color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+  /* 顶层编号徽章 */
+  .article-toc__num {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.4rem;
+    height: 1.4rem;
+    border-radius: 0.45rem;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .article-toc__num::before {
+    content: counter(toc);
+  }
+  .article-toc__item a.is-current .article-toc__num {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  /* 子级圆点 */
+  .article-toc__dot {
+    flex-shrink: 0;
+    width: 0.4rem;
+    height: 0.4rem;
+    margin: 0 0.5rem;
+    border-radius: 50%;
+    background: var(--ink-mute);
+    opacity: 0.55;
+    transition: background 0.15s ease, opacity 0.15s ease;
+  }
+  .article-toc__item--d3 .article-toc__dot,
+  .article-toc__item--d4 .article-toc__dot,
+  .article-toc__item--d5 .article-toc__dot {
+    width: 0.3rem;
+    height: 0.3rem;
+    margin: 0 0.55rem;
+    opacity: 0.35;
+  }
+  .article-toc__item a.is-current .article-toc__dot {
+    background: var(--accent);
+    opacity: 1;
+  }
+  .article-toc__text {
+    min-width: 0;
+    text-wrap: pretty;
+  }
+
+  /* ── 宽屏常驻左栏（sticky） ─────────────────────────── */
+  .article-toc--drawer {
+    position: sticky;
+    top: calc(var(--nav-height) + 1.5rem);
+    max-height: calc(100vh - var(--nav-height) - 3rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  @media (min-width: 1280px) {
+    :global(body:not(.toc-open):not(.immersive)) .article-toc--drawer,
+    :global(body:not(.toc-open):not(.immersive)) .toc-scrim {
+      display: none;
+    }
+  }
+
+  /* ── 抽屉模式（窄屏 / 沉浸阅读） ────────────────────── */
+  /* 遮罩始终脱离文档流，避免成为 post-shell 的 grid 子项 */
+  .toc-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 65;
+    background: rgba(10, 8, 4, 0.4);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+  @media (max-width: 1279.98px) {
+    .article-toc--drawer {
+      position: fixed;
+      left: 1rem;
+      top: 1rem;
+      bottom: 1rem;
+      width: min(320px, 86vw);
+      max-height: none;
+      z-index: 70;
+      box-shadow: var(--shadow-md);
+      transform: translateX(calc(-100% - 2rem));
+      transition: transform 0.32s var(--ease-out);
+    }
+    :global(body.toc-open) .article-toc--drawer {
+      transform: none;
+    }
+    .article-toc__close {
+      display: inline-flex;
+    }
+    :global(body.toc-open) .toc-scrim {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+  :global(body.immersive) .article-toc--drawer {
+    position: fixed;
+    left: 1rem;
+    top: 1rem;
+    bottom: 1rem;
+    width: min(320px, 86vw);
+    max-height: none;
+    z-index: 70;
+    box-shadow: var(--shadow-md);
+    transform: translateX(calc(-100% - 2rem));
+    transition: transform 0.32s var(--ease-out);
+  }
+  :global(body.immersive.toc-open) .article-toc--drawer {
+    transform: none;
+  }
+  :global(body.immersive) .article-toc__close {
+    display: inline-flex;
+  }
+  :global(body.immersive.toc-open) .toc-scrim {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .article-toc--drawer,
+    .toc-scrim {
+      transition: none;
+    }
+  }
+
+  /* ── 文内内联目录 ─────────────────────────────────── */
+  .article-toc--inline {
+    margin: var(--sp-4) 0 var(--sp-5);
+  }
+  .article-toc--inline .article-toc__title {
+    font-size: var(--fs-sm);
+    margin-bottom: var(--sp-3);
   }
 </style>
 

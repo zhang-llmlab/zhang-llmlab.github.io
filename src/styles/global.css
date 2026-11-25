@@ -206,6 +206,46 @@ button:focus-visible {
   min-width: 0;
 }
 
+/* ── 文章页宽容器 + 左目录布局 ─────────────────────── */
+.container--wide {
+  max-width: 1720px;
+}
+
+.layout-post {
+  display: block;
+}
+
+.post-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 1280px) {
+  body.toc-open:not(.immersive) .post-shell {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+}
+
+/* ── 沉浸阅读模式：隐藏导航/页脚，内容居中收窄 ─────── */
+body.immersive .site-nav,
+body.immersive .site-footer {
+  display: none;
+}
+
+body.immersive .container {
+  max-width: 1100px;
+}
+
+body.immersive .container.has-banner {
+  margin-top: 0;
+}
+
+body.immersive {
+  scroll-padding-top: 1.5rem;
+}
+
 @media (max-width: 960px) {
   .layout-with-sidebar {
     grid-template-columns: 1fr;

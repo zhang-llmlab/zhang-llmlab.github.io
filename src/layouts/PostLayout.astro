@@ -5,7 +5,7 @@ import ArticleToc from "../components/ArticleToc.astro";
 import BaseLayout from "./BaseLayout.astro";
 import Giscus from "../components/Giscus.astro";
 import MermaidRuntime from "../components/MermaidRuntime.astro";
-import ScrollJumps from "../components/ScrollJumps.astro";
+import ReadingTools from "../components/ReadingTools.astro";
 import { seriesTitle } from "../lib/series-meta";
 import { readingTime } from "../lib/reading-time";
 import { excerpt } from "../lib/text";
@@ -54,8 +54,11 @@ function fmtYmd(d?: Date) {
 }
 ---
 
-<BaseLayout title={title} description={description} noindex={noindex}>
-  <article class="post onload-animation" style="--onload-delay: 1" {...(noindex ? { "data-pagefind-ignore": "" } : {})}>
+<BaseLayout title={title} description={description} noindex={noindex} wide hideSidebar>
+  <div class="post-shell">
+    {showSidebarToc && <ArticleToc headings={tocHeadings} variant="drawer" />}
+    <div class="post-main">
+      <article class="post onload-animation" style="--onload-delay: 1" {...(noindex ? { "data-pagefind-ignore": "" } : {})}>
     <header class="post-header">
       <p class="post-header__meta">
         {pubDate && <><time datetime={pubDate.toISOString()}>{fmtYmd(pubDate)}</time><span class="dot">·</span></>}
@@ -80,16 +83,13 @@ function fmtYmd(d?: Date) {
       )}
     </header>
 
-    <div class:list={["post-body", { "post-body--with-toc": showSidebarToc }]}>
-      {showSidebarToc && <ArticleToc headings={tocHeadings} variant="sidebar" />}
-      <div class="post-main">
-        {showInlineToc && <ArticleToc headings={tocHeadings} variant="inline" />}
-        <div class="content prose">
-          <slot />
-        </div>
+    <div class="post-body">
+      {showInlineToc && <ArticleToc headings={tocHeadings} variant="inline" />}
+      <div class="content prose">
+        <slot />
       </div>
     </div>
-  </article>
+      </article>
 
   {series && seriesItems.length > 0 && (
     <>
@@ -122,7 +122,7 @@ function fmtYmd(d?: Date) {
                 <span class="series-pager__hint">← 上一篇</span>
                 <strong>{prevInSeries.title}</strong>
               </a>
-            ) : <span />}
+            ) : <span class="series-pager__empty">已是第一篇</span>}
           </div>
           <div class="series-pager__cell series-pager__cell--next">
             {nextInSeries ? (
@@ -130,7 +130,7 @@ function fmtYmd(d?: Date) {
                 <span class="series-pager__hint">下一篇 →</span>
                 <strong>{nextInSeries.title}</strong>
               </a>
-            ) : <span />}
+            ) : <span class="series-pager__empty">已是最后一篇</span>}
           </div>
         </nav>
       )}
@@ -138,8 +138,10 @@ function fmtYmd(d?: Date) {
   )}
 
   {showComments && <Giscus />}
+    </div>
+  </div>
   <MermaidRuntime />
-  <ScrollJumps />
+  <ReadingTools />
 </BaseLayout>
 
 <style>
@@ -209,16 +211,6 @@ function fmtYmd(d?: Date) {
 
   .post-body {
     position: relative;
-    display: grid;
-    gap: var(--sp-5);
-    align-items: start;
-  }
-  .post-body--with-toc { grid-template-columns: minmax(0, 1fr); }
-  @media (min-width: 1080px) {
-    .post-body--with-toc {
-      grid-template-columns: minmax(11rem, 13.5rem) minmax(0, 1fr);
-      gap: var(--sp-6);
-    }
   }
   .post-main { min-width: 0; }
 
@@ -273,28 +265,28 @@ function fmtYmd(d?: Date) {
 
   .series-pager {
     margin-top: var(--sp-4);
-    padding: var(--sp-4) var(--sp-5);
+    padding: var(--sp-4) 0;
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: var(--radius);
     box-shadow: var(--shadow-sm);
     display: grid;
-    grid-template-columns: 1fr 1px 1fr;
-    gap: var(--sp-4);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: stretch;
-  }
-  .series-pager::after {
-    content: "";
-    grid-column: 2;
-    background: var(--line);
   }
   .series-pager__cell {
     display: flex; flex-direction: column; gap: var(--sp-2);
     min-width: 0;
+    padding: 0 var(--sp-5);
   }
-  .series-pager__cell--next { text-align: right; align-items: flex-end; }
+  .series-pager__cell--next {
+    border-left: 1px solid var(--line);
+    text-align: right; align-items: flex-end;
+  }
   .series-pager__cell a {
     display: flex; flex-direction: column; gap: var(--sp-1);
+    width: 100%;
+    min-width: 0;
     color: var(--ink);
     text-decoration: none;
     transition: color 0.15s ease;
@@ -306,14 +298,28 @@ function fmtYmd(d?: Date) {
     color: var(--ink-mute);
   }
   .series-pager__cell strong {
+    display: block;
+    width: 100%;
     font-weight: 600;
     letter-spacing: -0.01em;
-    font-size: var(--fs-sm);
+    font-size: var(--fs-base);
+    line-height: 1.45;
     text-wrap: balance;
+  }
+  .series-pager__empty {
+    font-size: var(--fs-sm);
+    color: var(--ink-mute);
+    align-self: center;
+    margin: auto 0;
   }
   @media (max-width: 720px) {
     .series-pager { grid-template-columns: 1fr; }
-    .series-pager::after { display: none; }
-    .series-pager__cell--next { text-align: left; align-items: flex-start; }
+    .series-pager__cell--next {
+      border-left: none;
+      border-top: 1px solid var(--line);
+      margin-top: var(--sp-3);
+      padding-top: var(--sp-3);
+      text-align: left; align-items: flex-start;
+    }
   }
 </style>

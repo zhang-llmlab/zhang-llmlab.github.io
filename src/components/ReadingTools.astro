@@ -1,0 +1,181 @@
+---
+// Firefly 式右侧浮动工具组：目录开关 / 沉浸阅读 / 回首页 / 顶部 / 底部
+---
+
+<div class="reading-tools" aria-label="阅读工具">
+  <button type="button" class="reading-tools__btn" data-tool="toc" aria-label="打开或关闭文章目录" aria-pressed="false" title="文章目录">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <path d="M9 6h11M9 12h11M9 18h11"></path>
+      <circle cx="4.5" cy="6" r="1.4" fill="currentColor" stroke="none"></circle>
+      <circle cx="4.5" cy="12" r="1.4" fill="currentColor" stroke="none"></circle>
+      <circle cx="4.5" cy="18" r="1.4" fill="currentColor" stroke="none"></circle>
+    </svg>
+  </button>
+  <button type="button" class="reading-tools__btn" data-tool="immersive" aria-label="进入或退出沉浸阅读模式" aria-pressed="false" title="沉浸阅读模式">
+    <svg class="rt-icon-enter" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <path d="M12 6c-1.8-1.6-4.2-2-7-2v14c2.8 0 5.2.4 7 2 1.8-1.6 4.2-2 7-2V4c-2.8 0-5.2.4-7 2z"></path>
+      <path d="M12 6v14"></path>
+    </svg>
+    <svg class="rt-icon-exit" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+      <path d="M16 17l5-5-5-5M21 12H9"></path>
+    </svg>
+  </button>
+  <a class="reading-tools__btn" href="/" data-tool="home" aria-label="返回首页" title="返回首页">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <path d="M3 10.5 12 3l9 7.5"></path>
+      <path d="M5 9.5V21h5v-6h4v6h5V9.5"></path>
+    </svg>
+  </a>
+  <button type="button" class="reading-tools__btn" data-tool="top" aria-label="回到顶部" title="回到顶部">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <path d="m6 14 6-6 6 6"></path>
+    </svg>
+  </button>
+  <button type="button" class="reading-tools__btn" data-tool="bottom" aria-label="回到底部" title="回到底部">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <path d="m6 10 6 6 6-6"></path>
+    </svg>
+  </button>
+</div>
+
+<script>
+  const TOC_KEY = "toc-open";
+  const IMM_KEY = "immersive-reading";
+
+  function isOverlay() {
+    return window.matchMedia("(max-width: 1279.98px)").matches || document.body.classList.contains("immersive");
+  }
+
+  function apply() {
+    const stored = localStorage.getItem(TOC_KEY);
+    const tocOpen = stored === null ? window.innerWidth >= 1280 : stored === "1";
+    // 沉浸模式仅作用于文章页，离开文章页自动恢复站点 chrome
+    const onPost = !!document.querySelector(".post-shell");
+    if (!onPost) sessionStorage.setItem(IMM_KEY, "0");
+    const immersive = onPost && sessionStorage.getItem(IMM_KEY) === "1";
+    document.body.classList.toggle("toc-open", tocOpen);
+    document.body.classList.toggle("immersive", immersive);
+    const tocBtn = document.querySelector<HTMLButtonElement>('[data-tool="toc"]');
+    const immBtn = document.querySelector<HTMLButtonElement>('[data-tool="immersive"]');
+    if (tocBtn) {
+      tocBtn.setAttribute("aria-pressed", String(tocOpen));
+      tocBtn.title = tocOpen ? "关闭文章目录" : "打开文章目录";
+    }
+    if (immBtn) {
+      immBtn.setAttribute("aria-pressed", String(immersive));
+      immBtn.title = immersive ? "退出沉浸阅读" : "沉浸阅读模式";
+    }
+  }
+
+  function setToc(open: boolean) {
+    localStorage.setItem(TOC_KEY, open ? "1" : "0");
+    apply();
+  }
+
+  function setImmersive(on: boolean) {
+    sessionStorage.setItem(IMM_KEY, on ? "1" : "0");
+    apply();
+  }
+
+  function docHeight() {
+    const b = document.body;
+    const h = document.documentElement;
+    return Math.max(b.scrollHeight, b.offsetHeight, h.clientHeight, h.scrollHeight, h.offsetHeight);
+  }
+
+  document.addEventListener("click", (e) => {
+    const target = e.target as Element | null;
+    if (!target || !target.closest) return;
+    const tool = target.closest<HTMLElement>("[data-tool]");
+    if (tool) {
+      const kind = tool.dataset.tool;
+      if (kind === "toc") setToc(!document.body.classList.contains("toc-open"));
+      else if (kind === "immersive") setImmersive(!document.body.classList.contains("immersive"));
+      else if (kind === "home") setImmersive(false);
+      else if (kind === "top") window.scrollTo({ top: 0, behavior: "smooth" });
+      else if (kind === "bottom") window.scrollTo({ top: Math.max(0, docHeight() - window.innerHeight), behavior: "smooth" });
+      return;
+    }
+    if (target.closest("[data-toc-close]") || target.closest("[data-toc-scrim]")) {
+      setToc(false);
+      return;
+    }
+    // 抽屉模式下点击目录链接后自动收起，避免遮挡正文
+    const link = target.closest<HTMLAnchorElement>("[data-toc-link]");
+    if (link && isOverlay()) setToc(false);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (isOverlay() && document.body.classList.contains("toc-open")) setToc(false);
+    else if (document.body.classList.contains("immersive")) setImmersive(false);
+  });
+
+  document.addEventListener("astro:page-load", apply);
+  apply();
+</script>
+
+<style>
+  .reading-tools {
+    position: fixed;
+    right: 1.1rem;
+    bottom: 1.15rem;
+    z-index: 80;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .reading-tools__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    border: 1px solid var(--line);
+    border-radius: 0.85rem;
+    background: color-mix(in oklch, var(--card) 92%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--ink-soft);
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition:
+      transform 0.18s var(--ease-out),
+      color 0.18s ease,
+      background 0.18s ease,
+      border-color 0.18s ease;
+  }
+  .reading-tools__btn:hover {
+    transform: translateY(-2px);
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: var(--accent-line);
+  }
+  .reading-tools__btn:active {
+    transform: translateY(0);
+  }
+  .reading-tools__btn[aria-pressed="true"] {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: var(--accent-line);
+  }
+  .rt-icon-exit {
+    display: none;
+  }
+  :global(body.immersive) .rt-icon-enter {
+    display: none;
+  }
+  :global(body.immersive) .rt-icon-exit {
+    display: block;
+  }
+  @media (max-width: 960px) {
+    .reading-tools {
+      right: 0.8rem;
+      bottom: 0.85rem;
+    }
+    .reading-tools__btn {
+      width: 2.4rem;
+      height: 2.4rem;
+    }
+  }
+</style>
