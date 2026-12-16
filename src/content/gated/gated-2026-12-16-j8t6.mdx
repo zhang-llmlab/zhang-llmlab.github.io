@@ -14,14 +14,14 @@ draft: false
 
 ```mermaid
 flowchart BT
-    L8[L1 业务应用层<br/>行业智能体｜Copilot｜AI4S｜端侧产品]
-    L7[L2 服务治理层<br/>网关｜鉴权｜限流｜审计｜可观测｜成本]
-    L6[L3 Agent 平台层<br/>编排｜规划｜记忆｜工具/MCP｜评测｜Harness]
-    L5[L4 数据 与 知识层<br/>数据治理｜向量库｜RAG｜知识图谱｜数据湖]
-    L4[L5 模型层<br/>基座｜多模态｜微调对齐｜Embedding｜权重管理]
-    L3[L6 AI 框架 与 编译器<br/>训练框架｜推理引擎｜编译器｜Kernel｜量化]
-    L2[L7 底层系统 Runtime<br/>驱动｜CUDA/ROCm/CANN｜容器编排｜通信库｜虚拟化]
-    L1[L8 硬件算力底座<br/>GPU/NPU/CPU｜互联｜存储｜网络｜散热]
+    L8[业务应用层<br/>行业智能体｜Copilot｜AI4S｜端侧产品]
+    L7[服务治理层<br/>网关｜鉴权｜限流｜审计｜可观测｜成本]
+    L6[Agent 平台层<br/>编排｜规划｜记忆｜工具/MCP｜评测｜Harness]
+    L5[数据 与 知识层<br/>数据治理｜向量库｜RAG｜知识图谱｜数据湖]
+    L4[模型层<br/>基座｜多模态｜微调对齐｜Embedding｜权重管理]
+    L3[AI 框架 与 编译器<br/>训练框架｜推理引擎｜编译器｜Kernel｜量化]
+    L2[底层系统 Runtime<br/>驱动｜CUDA/ROCm/CANN｜容器编排｜通信库｜虚拟化]
+    L1[硬件算力底座<br/>GPU/NPU/CPU｜互联｜存储｜网络｜散热]
 
     L8 --> L7
     L7 --> L6
@@ -314,6 +314,7 @@ flowchart TD
 4. 汇报时给出层热度判断：L6 迭代最快（周级）、L3 次之（月级）、L1 最慢（年级），资源投放节奏应与之匹配。
 
 > （注：部分内容由豆包 AI 生成）
+
 
 
 
