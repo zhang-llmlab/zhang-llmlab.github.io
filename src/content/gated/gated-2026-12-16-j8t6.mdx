@@ -1,0 +1,319 @@
+---
+title: "AI技术架构"
+description: "梳理 AI 技术路线与分层架构，本质是建立一套统一的参照体系：统一认知语言、划分系统边界、规范技术选型、支撑故障与性能治理、沉淀可复用资产，同时识别技术演进的边界，支撑长期战略投入和组织能力建设。"
+pubDate: 2026-12-16
+tags: ["AI"]
+draft: false
+---
+
+# AI技术架构
+
+
+> 用途：作为 AI Infra / Agentic AI 方案文档的分层收纳框架。每一层都有明确的责任边界，新技术优先按"主责任层"归位，跨层组件额外标注影响链路
+
+
+```mermaid
+flowchart BT
+    L8[L1 业务应用层<br/>行业智能体｜Copilot｜AI4S｜端侧产品]
+    L7[L2 服务治理层<br/>网关｜鉴权｜限流｜审计｜可观测｜成本]
+    L6[L3 Agent 平台层<br/>编排｜规划｜记忆｜工具/MCP｜评测｜Harness]
+    L5[L4 数据 与 知识层<br/>数据治理｜向量库｜RAG｜知识图谱｜数据湖]
+    L4[L5 模型层<br/>基座｜多模态｜微调对齐｜Embedding｜权重管理]
+    L3[L6 AI 框架 与 编译器<br/>训练框架｜推理引擎｜编译器｜Kernel｜量化]
+    L2[L7 底层系统 Runtime<br/>驱动｜CUDA/ROCm/CANN｜容器编排｜通信库｜虚拟化]
+    L1[L8 硬件算力底座<br/>GPU/NPU/CPU｜互联｜存储｜网络｜散热]
+
+    L1 --> L2
+    L2 --> L3
+    L3 --> L4
+    L4 --> L5
+    L5 --> L6
+    L6 --> L7
+    L7 --> L8
+```
+
+层级职责一句话：
+
+| 层 | 一句话职责 | 变更频率 |
+| --- | --- | --- |
+| L1 硬件算力底座 | 提供物理算力、带宽、容量与能耗上限 | 慢（3~5 年一代） |
+| L2 底层系统 Runtime | 把裸硬件抽象成可调度、可隔离、可通信的资源 | 中（跟随硬件） |
+| L3 AI 框架与编译器 | 把模型计算图变成硬件指令，并管理显存与并行 | 快（月级迭代） |
+| L4 模型层 | 权重、架构与训练/对齐范式 | 快（季级） |
+| L5 数据与知识层 | 喂给模型的语料与喂给 Agent 的外部知识 | 中 |
+| L6 Agent 平台层 | 让模型具备规划、记忆、工具执行与自我纠错能力 | 极快（周级） |
+| L7 服务治理层 | 把能力安全、可控、可计量地暴露出去 | 中 |
+| L8 业务应用层 | 面向具体场景交付业务价值 | 随业务 |
+
+
+***
+
+## 二、分层判定原则
+
+1. **主责任层归位**：一个新技术首先回答"它直接解决的问题发生在哪一层"，就放进哪一层。
+2. **跨层组件标注**：允许一项技术主归属一层，同时向上/向下标注影响链路（例：主归属 L3，标注对 L4 推理成本、L6 长上下文的连带影响）。
+3. **范式跃迁才改分层**：只有当一类技术持续打破多层边界、无法再切分"模型/Agent/应用"时，才考虑修订分层模型本身，而不是给每个新组件都新开一层。
+4. **不按公司分部、按能力分部**：同一家的产品可能横跨多层（如 NVIDIA 从 L1 到 L3 都有），归层看能力属性不看厂商。
+
+***
+
+## 三、逐层技术栈
+
+### L1 硬件算力底座
+
+**边界**：物理器件、互联拓扑、存储介质、机柜与能耗。不含驱动与调度。
+
+| 类别 | 主流技术 / 产品 |
+| --- | --- |
+| 训练 GPU | NVIDIA H100 / H200 / B200 / GB200 NVL72、A100（存量）、AMD MI300X / MI325X |
+| 推理 GPU | NVIDIA L40S / L20 / RTX 4090 / RTX 5090（性价比侧）、A10、Intel Gaudi 2/3 |
+| 国产算力 | 昇腾 910B / 910C（Atlas 800T/A3 超节点）、寒武纪思元 590、海光 DCU、摩尔线程 MTT S4000、壁仞 BR100、燧原 |
+| 专用加速 | Google TPU v5e/v5p/v6、Groq LPU、Cerebras WSE、AWS Trainium/Inferentia |
+| CPU | Intel Xeon（Emerald/Sapphire Rapids）、AMD EPYC、鲲鹏、飞腾、ARM Neoverse |
+| 卡间互联 | NVLink / NVSwitch、PCIe Gen5/6、UALink、华为 HCCS、CXL 内存池化 |
+| 节点间网络 | InfiniBand NDR/XDR（Quantum 系列）、RoCEv2、Spectrum-X、800G/1.6T 光模块、DPU/SmartNIC（BlueField） |
+| 存储 | NVMe SSD、全闪阵列、并行文件系统（Lustre、GPFS、3FS）、分布式（Ceph、JuiceFS、MinIO）、对象存储（OSS/OSS-HDFS、S3） |
+| 整机与工程 | DGX / SuperPOD、超节点（NVL72、CloudMatrix）、液冷（冷板/浸没）、高密机柜、UPS 与配电 |
+
+**选型要点**：先算显存与带宽（不是只看 FLOPS）；训练看卡间互联比，推理看显存容量与访存带宽；国产替代优先验证框架侧适配（CANN / ROCm 生态成熟度）。
+
+***
+
+### L2 底层系统 Runtime
+
+**边界**：把硬件变成可分配、可隔离、可通信的资源。不含模型语义。
+
+| 类别 | 主流技术 / 产品 |
+| --- | --- |
+| 厂商驱动与 SDK | NVIDIA Driver + CUDA Toolkit、cuDNN、cuBLAS、NVML/DCGM；AMD ROCm + HIP；华为 CANN + AscendCL；Intel oneAPI |
+| 集合通信 | NCCL、RCCL、HCCL、Gloo、UCX、NVSHMEM、MPI（OpenMPI/Horovod 底座） |
+| 容器与编排 | Docker、containerd、Kubernetes、K8s Device Plugin、Volcano、Kueue、Slurm、Karmada |
+| GPU 共享与切分 | MIG、vGPU、HAMi、时间片共享、MPS（Multi-Process Service） |
+| 资源调度与 QoS | Ray（集群层）、YARN、Volcano gang-scheduling、拓扑感知调度、优先级抢占 |
+| 数据通路加速 | GPUDirect RDMA、GPUDirect Storage、DPDK、io_uring、零拷贝 |
+| 运行时可观测 | DCGM Exporter、Prometheus Node Exporter、eBPF（bpftrace/Pixie）、NVIDIA Nsight Systems |
+| 虚拟化与沙箱 | KVM、Firecracker、gVisor、Kata Containers、E2B、Daytona（代码执行沙箱底座） |
+| 性能调优 | CUDA Graph、持久化 Kernel、NUMA 亲和、HugePages、CPU 隔离（isolcpus） |
+
+**选型要点**：异构混训的最大成本在这一层（通信库对齐、算子覆盖、显存管理差异），国产卡落地失败的根因八成在 L2 而非 L3。
+
+***
+
+### L3 AI 框架与编译器
+
+**边界**：计算图的表达、优化、编译与执行；显存管理、并行策略、推理调度。这一层是 AI Infra 的核心战场。
+
+| 类别 | 主流技术 / 产品 |
+| --- | --- |
+| 深度学习框架 | PyTorch、JAX、TensorFlow（存量）、PaddlePaddle、MindSpore、OneFlow |
+| 分布式训练 | Megatron-LM、DeepSpeed、PyTorch FSDP / DTensor、Colossal-AI、Accelerate、Transformer Engine（FP8）、veRL / verl（RL 训练）、LLaMA-Factory、TRL |
+| 推理引擎（服务端） | vLLM、SGLang、TensorRT-LLM、LMDeploy、MindIE、TGI、LightLLM、DeepInfer、Xinference、Triton Inference Server |
+| 推理引擎（端侧/本地） | llama.cpp、Ollama、MLC-LLM、MNN、NCNN、TFLite、CoreML、ExecuTorch |
+| 编译器与代码生成 | TVM、MLIR（多 Dialect）、XLA、Triton、TileLang、torch.compile + Inductor、TensorRT、OpenVINO、BladeDISC、ATC（昇腾） |
+| Kernel 与算子库 | FlashAttention 1/2/3、FlashInfer、CUTLASS、Composable Kernel、DeepGEMM、cuDNN、自定义 Triton Kernel |
+| 量化与压缩 | GPTQ、AWQ、SmoothQuant、QuaRot、SpinQuant、FP8/FP4、INT8/INT4、GGUF、KV Cache 量化 |
+| 解码加速 | 投机解码（Medusa、EAGLE、Lookahead）、连续批处理（Continuous Batching）、Chunked Prefill、Prefix/Prompt Caching |
+| 分离式架构 | Prefill/Decode 分离（DistServe、Mooncake、Dynamo、Aibrix）、KV Cache 传输（LMCache、Mooncake Store） |
+| 并行策略 | TP / PP / DP / EP（MoE Expert Parallel）、SP、序列并行、ZeRO-1/2/3、重计算（Activation Checkpointing） |
+
+**选型要点**：
+
+- 训练侧看"并行组合是否可配 + 通信重叠是否做足"；推理侧看"吞吐-首字延迟-显存占用"三角。
+- PD 分离的收益取决于 KV Cache 传输带宽与集群拓扑，网络不足时收益会被吃掉。
+- 端侧部署不要直接照搬服务端引擎，先看 GGUF/INT4 量化路径与算子支持度。
+
+***
+
+### L4 模型层
+
+**边界**：架构、权重、训练与对齐范式。不含推理调度、不含 Agent 编排。
+
+| 类别 | 主流技术 / 产品 |
+| --- | --- |
+| 通用基座 LLM | Qwen 系列、DeepSeek-V3 / R1、Llama 3.x/4、GLM、Kimi、MiniMax、Mistral、Gemma、Phi、GPT 系列、Claude、Gemini |
+| MoE 架构 | DeepSeek-MoE、Qwen-MoE、Mixtral、专家并行（EP）+ 负载均衡损失 |
+| 视觉多模态 | CLIP / SigLIP（对齐底座）、LLaVA、Qwen-VL、InternVL、MiniCPM-V、GPT-4o 类原生多模态 |
+| 图像/视频生成 | Diffusion、DiT、SD3、Flux、Wan、HunyuanVideo、Seedance、Sora 类视频模型 |
+| 语音 | Whisper（ASR）、CosyVoice / F5-TTS / Fish-Speech / Seed-TTS（TTS）、SenseVoice（多语种识别与情感） |
+| 3D 与世界模型 | 3DGS / NeRF（重建）、V-JEPA / JEPA（世界模型）、VLA（RT-2、π0、GR00T，具身） |
+| 微调范式 | 全参 SFT、LoRA / QLoRA / DoRA、Adapter、Prefix Tuning、增量预训练（CPT） |
+| 对齐与强化 | RLHF（PPO）、DPO / KTO / ORPO / SimPO、GRPO / RLOO（推理模型常用）、过程奖励模型 PRM |
+| 蒸馏与压缩 | 知识蒸馏、剪枝、稀疏化、模型合并（MergeKit）、投机解码草稿模型 |
+| 向量与检索模型 | Embedding：BGE、GTE、E5、Jina、Voyage、Cohere；Reranker：BGE-reranker、Cohere Rerank、ColBERT |
+| 端侧小模型 | Qwen3 小参数量档、Gemma 3n、Phi-3/4-mini、SmolLM |
+| 权重与资产管理 | safetensors、GGUF、ONNX、Hugging Face Hub / ModelScope、MLflow Model Registry、Model Card |
+
+**选型要点**：先按"延迟预算 + 显存预算"反推参数量与量化档位，再选架构；企业私有化优先看基座的中文能力、License 与可微调性；推理模型（CoT 类）与非推理模型要按任务类型混用。
+
+***
+
+### L5 数据与知识层
+
+**边界**：训练语料、评测集、企业知识、检索索引。它同时服务 L4（训练）与 L6（RAG / 记忆沉淀）。
+
+| 类别 | 主流技术 / 产品 |
+| --- | --- |
+| 采集与标注 | Label Studio、CVAT、Argilla、Doccano、Snorkel（弱监督）、众包平台 |
+| 文档解析与 OCR | MinerU、Marker、Docling、Unstructured、PaddleOCR / PP-StructureV3、Trafilatura、PyMuPDF |
+| 数据清洗与配比 | Data-Juicer、NeMo Curator、datatrove、去重（MinHash/SimHash）、质量分类器、去毒与脱敏 |
+| 合成数据 | Self-Instruct、Evol-Instruct、Cosmos 类多模态合成、回译与改写 |
+| 数据编排 | Airflow、Dagster、Prefect、dbt、Ray Data、Daft、Spark、Flink、DataWorks / ODPS、Kafka（流式） |
+| 湖仓与数仓 | Iceberg、Delta Lake、Hudi、Paimon、Hive、ClickHouse、Doris、StarRocks、DuckDB、Lance 格式 |
+| 向量数据库 | Milvus、Qdrant、Weaviate、Pinecone、Chroma、FAISS、pgvector、LanceDB、Vespa、Elasticsearch / OpenSearch |
+| 图数据库与 KG | Neo4j、NebulaGraph、TuGraph、ArangoDB；抽取链路 = NER + 关系抽取 + 本体约束 |
+| 检索策略 | BM25、稠密检索、混合检索（Hybrid + RRF）、SPLADE / ColBERT 稀疏-稠密折中、多路召回 + 重排 |
+| RAG / GraphRAG | LangChain、LlamaIndex、Haystack、RAGFlow、ApeRAG、GraphRAG、LightRAG、Dify 知识库 |
+| 数据治理 | DataHub、Atlas、OpenMetadata、数据血缘、质量 SLA、权限与分级分类 |
+| 版本与实验 | DVC、LakeFS、数据集快照、可复现 manifest |
+
+**选型要点**：
+
+- 解析质量决定 RAG 上限，PDF/表格/扫描件必须先过结构化解析与版面还原。
+- 向量库选型看"过滤能力 + 混合检索 + 规模"，不要只看 QPS。
+- 企业知识库必须做权限映射，否则检索会穿透数据分级。
+
+***
+
+### L6 Agent 平台层
+
+**边界**：把模型变成能"规划 → 调工具 → 记忆 → 校验 → 迭代"的执行体。这一层变化最快，也最容易和 L8 混淆。
+
+| 类别 | 主流技术 / 产品 |
+| --- | --- |
+| 编排框架 | LangGraph、LlamaIndex Workflows、AutoGen / AG2、CrewAI、Semantic Kernel、OpenAI Agents SDK、Google ADK、Pydantic AI、Mastra、Agno |
+| 编码型 Agent | Claude Code、OpenHands、SWE-agent、Aider；Harness 层：Deepseek Harness、各厂商 Agent Loop |
+| 低代码 / 平台 | Dify、Coze / 扣子、n8n、Flowise、百炼、Copilot Studio |
+| 协议与互操作 | MCP（工具/资源接入标准）、A2A（Agent 间协作）、Agent Protocol、AG-UI、ACP |
+| 工具调用 | Function Calling / Tool Schema、OpenAPI → Tool 自动转换、Code Interpreter、结构化输出（JSON Schema / Constrained Decoding） |
+| 执行沙箱 | E2B、Firecracker、gVisor、Daytona、容器化工具运行时、网络与文件系统隔离 |
+| 记忆体系 | 短期（上下文窗口）、长期（Mem0、Zep、Letta / MemGPT、LangMem）、向量记忆、摘要压缩（Compaction）、状态机持久化 |
+| 规划与推理 | ReAct、Plan-and-Execute、Router / Orchestrator-Worker、Reflexion、ToT、Deep Research 式多轮检索-写作循环 |
+| 上下文工程 | 上下文裁剪与分层、Prompt Caching、KV Cache 复用、子 Agent 上下文隔离 |
+| 多智能体 | 层级编排（主 Agent + 专业 Subagent）、Agent Teams、角色分工与仲裁、共享黑板 |
+| 评测与可观测 | LangSmith、Langfuse、Arize Phoenix、Ragas（RAG 评测）、DeepEval、Promptfoo、Braintrust、Inspect、AgentBench / τ-bench |
+| 能力市场 | Skills 市场、Tool 市场、Agent 模板库 |
+
+**选型要点**：
+
+- 判断标准是"状态是否需要跨轮持久 + 是否需要人工介入点"，决定选 LangGraph 类图编排还是单循环 Harness。
+- Subagent 化是控制上下文膨胀最有效的手段，但要同时解决结果回传与失败重试。
+- 没有评测的 Agent 不上线；先建立任务集与通过率基线。
+
+***
+
+### L7 服务治理层
+
+**边界**：把 L3~L6 的能力以安全、可计量、可观测的方式对外提供。
+
+| 类别 | 主流技术 / 产品 |
+| --- | --- |
+| AI 网关与代理 | LiteLLM Proxy、OneAPI / NewAPI、Higress、Kong AI Gateway、Portkey、TrueFoundry、Envoy、APISIX、Nginx |
+| 鉴权与授权 | OAuth2 / OIDC、Keycloak、JWT、Casbin、OPA（策略即代码）、mTLS、SPIFFE、API Key 分层 |
+| 限流与配额 | Token 级限流、QPS / 并发限流、租户配额、Redis 令牌桶、Sentinel、优先级队列与降级 |
+| 可观测 | OpenTelemetry、Prometheus + Grafana、Jaeger、Langfuse / LangSmith / Helicone / Datadog LLM Observability（LLM 专用链路追踪） |
+| 安全防护 | Prompt Injection 检测、Llama Guard / NeMo Guardrails / Guardrails AI、Lakera、输出内容审核、PII 脱敏、DLP、模型越权防护 |
+| 缓存与成本 | 语义缓存（GPTCache 类）、精确缓存（Redis）、Prompt Caching、Token 计费与 FinOps 看板 |
+| 合规与审计 | 全链路审计日志、数据出域管控、等保 / 个保法 / GDPR 映射、模型备案与可解释留痕 |
+| 发布与弹性 | GitOps（ArgoCD）、Istio、Feature Flag 灰度、AB 实验分流、熔断降级、多模型自动 Failover |
+| 模型治理 | 模型注册表、版本与回滚、评测门禁（上线前跑回归集）、成本与质量双指标看板 |
+
+**选型要点**：多模型接入几乎必然从 LiteLLM 类代理起步，但生产环境要把限流、审计、成本三件事做在网关层而不是散落在业务代码里。
+
+***
+
+### L8 业务应用层
+
+**边界**：面向具体场景的产品与流程改造，价值最终由这一层兑现。
+
+| 类别 | 主流产品形态 |
+| --- | --- |
+| 通用 Copilot | Microsoft 365 Copilot、GitHub Copilot、Cursor、Windsurf、Claude Code、通义灵码、Trae |
+| 企业知识与办公 | 飞书 / 钉钉 / 企微 AI 助手、知识问答、会议纪要、文档生成、表格分析与报表 |
+| 研发与工程自动化 | 代码生成与评审、测试生成、CAD / CAE 自动化（Catia 3DE、FreeCAD、Blender、Ansys、Abaqus、Simcenter、OpenFOAM）、线束与图纸审查、CAD-IR 中间表示 |
+| 汽车行业 | 设计仿真智能体、试验数据分析、诊断与售后知识助手、座舱语音与多模态交互、NVH / 异响音频识别、生产质量分析 |
+| AI4S | 材料/分子/结构预测、CFD 与仿真代理模型、实验设计与自动分析（AlphaFold 类结构预测） |
+| 金融 / 法律 / 医疗 | 研报与尽调、合同与条款审查、病历与影像辅助、合规检查 |
+| 客服与营销 | 智能客服、坐席辅助、内容与素材生成、投放优化 |
+| 具身与端侧 | VLA 机器人、车机助手、手机/IoT 端侧模型、智能硬件 |
+| 平台型产品 | Deep Research 类研究助手、通用 Agent 产品、RaaS（Result as a Service） |
+
+**选型要点**：先做"高价值 + 可验证"的窄场景（有明确对错判据），再扩到开放式任务；业务层的 KPI 必须是业务指标（工时、缺陷率、周期），不是"调用次数"。
+
+***
+
+## 四、跨层技术归属示例
+
+同一项技术常同时影响多层，处理方式是"主归属 + 影响标注"。
+
+| 技术 | 主归属层 | 连带影响 |
+| --- | --- | --- |
+| FlashAttention | L3 | 降低 L4 长上下文训练/推理显存；提升 L6 长对话可行性 |
+| PagedAttention / 连续批处理 | L3 | 改变 L4 推理成本曲线；支撑 L7 的并发与配额策略 |
+| PD 分离 | L3 | 依赖 L2 通信库与 L1 网络；影响 L7 的延迟 SLA 设计 |
+| MCP | L6 | 需要 L7 做工具鉴权审计；改变 L8 的工具生态接入方式 |
+| 向量库 | L5 | 直接决定 L6 RAG 的召回质量 |
+| LoRA | L4 | 降低 L3 显存需求；使 L8 的行业定制可持续 |
+| 语义缓存 | L7 | 依赖 L4 Embedding 模型；直接压降 L8 成本 |
+| 超节点 / 液冷 | L1 | 决定 L3 并行策略上限与 L2 调度粒度 |
+
+***
+
+## 五、新技术归属判定流程
+
+```mermaid
+flowchart TD
+    S[出现一项新技术] --> Q1{它直接解决的问题<br/>发生在哪一层?}
+    Q1 -->|物理器件/带宽/能耗| A1[L1]
+    Q1 -->|资源抽象/调度/通信| A2[L2]
+    Q1 -->|计算图/编译/显存/推理调度| A3[L3]
+    Q1 -->|架构/权重/训练对齐| A4[L4]
+    Q1 -->|语料/知识/检索索引| A5[L5]
+    Q1 -->|规划/记忆/工具编排| A6[L6]
+    Q1 -->|网关/安全/观测/计量| A7[L7]
+    Q1 -->|场景交付| A8[L8]
+    A1 --> Q2{是否同时显著改变<br/>其他层的边界?}
+    A2 --> Q2
+    A3 --> Q2
+    A4 --> Q2
+    A5 --> Q2
+    A6 --> Q2
+    A7 --> Q2
+    A8 --> Q2
+    Q2 -->|否| R1[按主责任层直接归位]
+    Q2 -->|是| R2[主归属 + 标注向上/向下影响链路]
+    R1 --> Q3{是否持续打破多层边界,<br/>导致无法切分现有层级?}
+    R2 --> Q3
+    Q3 -->|否| R3[保持八层模型不变]
+    Q3 -->|是| R4[视为范式跃迁, 修订分层模型]
+```
+
+***
+
+## 六、与主流分层体系对照
+
+| 本模型 | 国内教材三层 | NVIDIA 五层蛋糕 | ACM 七层参考 |
+| --- | --- | --- | --- |
+| L1 硬件算力底座 | 基础层 | 能源 + 芯片 + 数据中心 | 基础设施 |
+| L2 底层系统 Runtime | 基础层 | 数据中心 | 基础设施 / AI 平台 |
+| L3 AI 框架与编译器 | 技术层 | 模型（工程侧） | AI 框架 + 算法 |
+| L4 模型层 | 技术层 | 模型 | 算法 |
+| L5 数据与知识层 | 技术层 | — | 数据流水线 |
+| L6 Agent 平台层 | 技术层 | 应用（智能体侧） | AI 服务 |
+| L7 服务治理层 | 技术层 | 应用 | AI 服务 |
+| L8 业务应用层 | 应用层 | 应用 | 业务方案 |
+
+差异说明：三层模型过粗，无法支撑工程分工；NVIDIA 五层偏产业宏观（能源/芯片维度更细，Agent 与治理几乎不展开）；ACM 七层把数据流水线与服务并列，但没有独立的 Agent 平台层。本八层模型是在三者的基础上，为"大模型 + Agent 落地"补足了 L6 与 L7 两个现代工程必需层。
+
+***
+
+## 七、使用建议
+
+1. 方案文档的每一节按层组织，每层写清"我们用什么 + 为什么不用替代方案 + 风险点"。
+2. 采购与预算按层切块，L1/L2 是资本开支，L3~L6 是人力与工程开支，L7/L8 是运营与业务开支。
+3. 能力缺口评估按层扫描：先找"没有覆盖的层"，再找"层间接口不通"的地方（接口问题通常比单层能力缺失更致命）。
+4. 汇报时给出层热度判断：L6 迭代最快（周级）、L3 次之（月级）、L1 最慢（年级），资源投放节奏应与之匹配。
+
+> （注：部分内容由豆包 AI 生成）
+
+
+
