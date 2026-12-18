@@ -200,9 +200,13 @@ await test("includes the form action and no XSS from errorMsg", () => {
 });
 
 console.log("contentSchema");
-await test("枚举与 config.ts 一致", () => {
-  assert.equal(contentSchema.CATEGORIES.length, 8);
-  assert.equal(contentSchema.SERIES.length, 8);
+await test("枚举与 config.ts 一致", async () => {
+  const { readFileSync } = await import("node:fs");
+  const cfg = readFileSync(join(__dirname, "..", "src", "content", "config.ts"), "utf8");
+  // config.ts 直接 import 同一份枚举（结构性一致）；在线扩分类/系列后数量会增长，不断言固定个数
+  assert.ok(cfg.includes('import { CATEGORIES, SERIES, NOTE_SUBJECTS } from "../lib/content-schema"'));
+  assert.ok(contentSchema.CATEGORIES.length >= 8);
+  assert.ok(contentSchema.SERIES.length >= 8);
   assert.equal(contentSchema.NOTE_SUBJECTS.length, 6);
   assert.ok(contentSchema.SERIES.includes("embodied-ai"));
 });
