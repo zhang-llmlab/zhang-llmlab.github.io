@@ -81,6 +81,9 @@ let orderHint: HTMLElement | null = null;
 let listCache: any[] | null = null;
 let previewTimer: number | undefined;
 let originalSeries: string | null = null; // 编辑模式加载时的系列，用于判断是否新增/切换系列
+let seriesTitleWrap: HTMLElement | null = null;
+let seriesTitleInput: HTMLInputElement | null = null;
+const knownSeries = new Set<string>(); // 本会话已保存注册的系列（客户端 SERIES 常量可能滞后）
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -324,7 +327,10 @@ function renderForm() {
     el.dataset.fmKind = f.kind;
     el.addEventListener("input", () => {
       collectForm();
-      if (f.key === "series") refreshSeriesOrder();
+      if (f.key === "series") {
+        refreshSeriesOrder();
+        refreshSeriesTitleField();
+      }
       if (f.key === "title") autoSlugFromTitle();
       schedulePreview();
     });
@@ -344,7 +350,10 @@ function renderForm() {
           hint.textContent = "新系列必须是英文 kebab-case";
           hint.classList.add("err");
         } else {
-          hint.textContent = `新${f.key === "series" ? "系列" : "分类"}：保存时同 commit 写入站点枚举配置`;
+          hint.textContent =
+            f.key === "series"
+              ? "新系列：保存时同 commit 写入枚举，可在下方填中文显示标题"
+              : "新分类：保存时同 commit 写入站点枚举配置";
           hint.classList.remove("err");
         }
       };
@@ -357,10 +366,31 @@ function renderForm() {
       orderHint = document.createElement("span");
       orderHint.className = "hint";
       wrap.appendChild(orderHint);
+      host.appendChild(wrap);
+      // 新系列显示标题（可选）：仅当系列不在已知枚举时显示，保存时同 commit 写入 series-meta.ts
+      seriesTitleWrap = document.createElement("div");
+      seriesTitleWrap.className = "fm-field";
+      seriesTitleWrap.hidden = true;
+      const stLabel = document.createElement("label");
+      stLabel.textContent = "系列显示标题（中文，用于专题页展示）";
+      seriesTitleInput = document.createElement("input");
+      seriesTitleInput.type = "text";
+      seriesTitleInput.placeholder = "如：GPU 硬件基础（留空则显示 slug）";
+      seriesTitleWrap.append(stLabel, seriesTitleInput);
+      host.appendChild(seriesTitleWrap);
+      continue;
     }
     host.appendChild(wrap);
   }
   refreshSeriesOrder();
+  refreshSeriesTitleField();
+}
+
+/** 系列值为新系列（不在客户端枚举且本会话未注册）时显示标题输入框 */
+function refreshSeriesTitleField() {
+  if (!seriesTitleWrap) return;
+  const v = String(state.fm.series ?? "").trim();
+  seriesTitleWrap.hidden = !(v && isValidSlug(v) && !SERIES.includes(v) && !knownSeries.has(v));
 }
 
 // ---------- 保存 / 删除 ----------
@@ -408,7 +438,11 @@ async function save(draft: boolean) {
         frontmatter: state.fm,
         body,
         images: state.images.map(({ path, base64 }) => ({ path, base64 })),
-        baseSha: state.baseSha || undefined
+        baseSha: state.baseSha || undefined,
+        seriesMeta:
+          state.collection === "posts" && state.fm.series && seriesTitleInput?.value.trim()
+            ? { title: seriesTitleInput.value.trim() }
+            : undefined
       })
     });
     if (res.status === 401) {
@@ -426,6 +460,8 @@ async function save(draft: boolean) {
     const wasNew = state.isNew;
     state.isNew = false;
     originalSeries = typeof state.fm.series === "string" && state.fm.series ? state.fm.series : null;
+    if (state.fm.series) knownSeries.add(state.fm.series);
+    refreshSeriesTitleField();
     $("btn-delete").hidden = false;
     if (wasNew) {
       history.replaceState(null, "", `/admin/edit?path=${encodeURIComponent(state.path)}`);

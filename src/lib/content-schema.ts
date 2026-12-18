@@ -193,3 +193,30 @@ export function extendEnumSource(
     src.slice(m.index! + m[0].length)
   );
 }
+
+/** 向 series-meta.ts 的 SERIES_META 插入新系列显示标题；结构不匹配返回 null（拒绝自动改）。
+ *  已存在的系列跳过（不覆盖人工维护的标题/描述）。 */
+export function extendSeriesMetaSource(
+  src: string,
+  slug: string,
+  meta: { title: string; description?: string }
+): string | null {
+  const re = /export const SERIES_META: Record<string, SeriesMetaEntry> = \{([\s\S]*?)\n\};/;
+  const m = src.match(re);
+  if (!m) return null;
+  const keyRe = new RegExp(`(^|\\n)\\s*(?:${JSON.stringify(slug)}|${slug})\\s*:`);
+  if (keyRe.test(m[1])) return src;
+  const desc = meta.description?.trim();
+  const entry =
+    `  ${JSON.stringify(slug)}: {\n    title: ${JSON.stringify(meta.title)}` +
+    (desc ? `,\n    description: ${JSON.stringify(desc)}` : "") +
+    "\n  }";
+  const body = m[1].replace(/\s+$/, "") + ",\n" + entry + "\n";
+  return (
+    src.slice(0, m.index!) +
+    "export const SERIES_META: Record<string, SeriesMetaEntry> = {" +
+    body +
+    "};" +
+    src.slice(m.index! + m[0].length)
+  );
+}

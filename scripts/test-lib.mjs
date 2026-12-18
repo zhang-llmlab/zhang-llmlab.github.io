@@ -427,6 +427,24 @@ await test("taxonomyAdditions + validateFrontmatter 临时扩枚举放行", asyn
   assert.deepEqual(contentSchema.validateFrontmatter("posts", fm, adds), []);
   assert.deepEqual(contentSchema.taxonomyAdditions({ category: "机器学习", series: "pytorch" }), { categories: [], series: [] });
 });
+await test("extendSeriesMetaSource：插入新系列标题、跳过已有、坏结构 null", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(join(libDir, "series-meta.ts"), "utf8");
+  const out = contentSchema.extendSeriesMetaSource(src, "gpu", { title: "GPU 硬件基础", description: "从架构到编程模型" });
+  assert.ok(out.includes('"gpu": {'));
+  assert.ok(out.includes('title: "GPU 硬件基础"'));
+  assert.ok(out.includes('description: "从架构到编程模型"'));
+  assert.ok(out.includes('"embodied-ai"')); // 既有条目保留
+  // 已有系列（含带连字符的 key）跳过，不覆盖人工维护
+  assert.equal(contentSchema.extendSeriesMetaSource(src, "pytorch", { title: "X" }), src);
+  assert.equal(contentSchema.extendSeriesMetaSource(src, "ml-basics", { title: "X" }), src);
+  // 结构不匹配拒绝自动改
+  assert.equal(contentSchema.extendSeriesMetaSource("export const OTHER = {};", "gpu", { title: "X" }), null);
+  // 描述可选
+  const noDesc = contentSchema.extendSeriesMetaSource(src, "gpu", { title: "T" });
+  assert.ok(noDesc.includes('"gpu": {'));
+  assert.ok(!noDesc.includes('description: "T"'));
+});
 
 await test("suggestSlug：英文词 kebab、纯中文回退日期+随机", async () => {
   assert.equal(contentSchema.suggestSlug("Hello World 笔记", "posts", "2026-11-23", "ab12"), "hello-world");
@@ -522,6 +540,94 @@ await test("系列编号自动维护：编辑加系列/删除重连号/切换系
     });
     assert.equal(r.status, 200);
     assert.equal(orderOf("src/content/posts/pytorch/09-new.mdx"), 3);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+await test("新系列同 commit 扩枚举并写入中文显示标题（重复保存不覆盖）", async () => {
+  const { readFileSync } = await import("node:fs");
+  const env = { GITHUB_TOKEN: "t", GITHUB_REPO: "o/r" };
+  const base = { title: "T", pubDate: "2026-12-18", category: "机器学习", draft: true };
+  const target = "src/content/posts/misc/gpu-cpu.mdx";
+  const files = new Map([
+    ["src/lib/content-schema.ts", readFileSync(join(libDir, "content-schema.ts"), "utf8")],
+    ["src/lib/series-meta.ts", readFileSync(join(libDir, "series-meta.ts"), "utf8")],
+    [target, frontmatter.stringifyFrontmatter("posts", base) + "\n\nbody\n"]
+  ]);
+  const blobs = new Map();
+  let n = 0;
+  const shaOf = (path) => {
+    let h = 0;
+    for (const c of files.get(path)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return "s" + h;
+  };
+  const pfx = "/repos/o/r";
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const p = new URL(String(url)).pathname;
+    if (p === `${pfx}/git/ref/heads/main`) return Response.json({ object: { sha: "head" } });
+    if (p === `${pfx}/git/commits/head`) return Response.json({ tree: { sha: "tree" } });
+    if (p === `${pfx}/git/trees/tree`) {
+      return Response.json({ tree: [...files.keys()].map((path) => ({ path, sha: shaOf(path), type: "blob" })) });
+    }
+    if (p.startsWith(`${pfx}/contents/`)) {
+      const path = decodeURIComponent(p.slice(`${pfx}/contents/`.length));
+      if (!files.has(path)) return Response.json({ message: "Not Found" }, { status: 404 });
+      return Response.json({ content: githubApi.utf8ToBase64(files.get(path)), sha: shaOf(path) });
+    }
+    if (p === `${pfx}/git/blobs` && init?.method === "POST") {
+      const sha = "blob" + ++n;
+      blobs.set(sha, githubApi.base64ToUtf8(JSON.parse(init.body).content));
+      return Response.json({ sha });
+    }
+    if (p === `${pfx}/git/trees` && init?.method === "POST") {
+      for (const e of JSON.parse(init.body).tree) {
+        if (e.sha === null) files.delete(e.path);
+        else files.set(e.path, blobs.get(e.sha));
+      }
+      return Response.json({ sha: "tree" });
+    }
+    if (p === `${pfx}/git/commits` && init?.method === "POST") return Response.json({ sha: "c" + ++n });
+    if (p === `${pfx}/git/refs/heads/main` && init?.method === "PATCH") return Response.json({});
+    throw new Error("unexpected " + p);
+  };
+  const call = (payload) =>
+    adminSave({ env, request: new Request("http://x/admin/api/save", { method: "POST", body: JSON.stringify(payload) }) });
+  try {
+    // 编辑旧文加入新系列 gpu + 中文标题：文章/枚举/meta 同一次 commit
+    let r = await call({
+      path: target,
+      frontmatter: { ...base, series: "gpu" },
+      body: "body",
+      baseSha: shaOf(target),
+      seriesMeta: { title: "GPU 硬件基础", description: "从架构到编程模型" }
+    });
+    assert.equal(r.status, 200, `新系列保存应成功：${JSON.stringify(await r.clone().json())}`);
+    assert.ok(files.get(target).includes("seriesOrder: 1"));
+    assert.ok(files.get("src/lib/content-schema.ts").includes('"gpu"'));
+    const meta = files.get("src/lib/series-meta.ts");
+    assert.ok(meta.includes('"gpu": {'));
+    assert.ok(meta.includes('title: "GPU 硬件基础"'));
+    // 重复保存传不同标题：已有条目跳过，不覆盖人工维护
+    r = await call({
+      path: target,
+      frontmatter: { ...base, series: "gpu", seriesOrder: 1 },
+      body: "body",
+      baseSha: shaOf(target),
+      seriesMeta: { title: "别的标题" }
+    });
+    assert.equal(r.status, 200);
+    assert.ok(files.get("src/lib/series-meta.ts").includes('title: "GPU 硬件基础"'));
+    assert.ok(!files.get("src/lib/series-meta.ts").includes("别的标题"));
+    // 标题超长拒绝
+    r = await call({
+      path: target,
+      frontmatter: { ...base, series: "gpu", seriesOrder: 1 },
+      body: "body",
+      baseSha: shaOf(target),
+      seriesMeta: { title: "长".repeat(41) }
+    });
+    assert.equal(r.status, 400);
   } finally {
     globalThis.fetch = origFetch;
   }

@@ -14,14 +14,17 @@ const latest = sortedByDate.slice(0, 10);
 const latestUpdated = sortedByDate[0]?.data.updatedDate ?? sortedByDate[0]?.data.pubDate ?? new Date();
 
 // Build series matrix data
-const seriesSlugs = Object.keys(SERIES_META);
+// 专题矩阵：SERIES_META 顺序优先，并入有文章但尚未登记 meta 的新系列（标题回退 slug）
+const metaSlugs = Object.keys(SERIES_META);
+const postSlugs = [...new Set(allPosts.map((p) => p.data.series).filter(Boolean))] as string[];
+const seriesSlugs = [...metaSlugs, ...postSlugs.filter((s) => !metaSlugs.includes(s))];
 const seriesMatrix = seriesSlugs.map((slug) => {
   const posts = allPosts
     .filter((p) => p.data.series === slug)
     .sort((a, b) => (a.data.seriesOrder ?? 999) - (b.data.seriesOrder ?? 999));
   return {
     slug,
-    title: SERIES_META[slug].title,
+    title: SERIES_META[slug]?.title ?? slug,
     count: posts.length,
     topThree: posts.slice(0, 3).map((p) => ({
       slug: p.slug,

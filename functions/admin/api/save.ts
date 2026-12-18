@@ -7,7 +7,8 @@ import {
   taxonomyAdditions,
   extendEnumSource,
   isValidSlug,
-  planSeriesMaintenance
+  planSeriesMaintenance,
+  extendSeriesMetaSource
 } from "../../../src/lib/content-schema";
 import { githubEnv, type AdminEnv } from "../../../src/lib/admin-env";
 
@@ -22,7 +23,7 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ env, request }) =
   } catch {
     return jsonError("invalid JSON", 400);
   }
-  const { path, frontmatter, body, images = [], baseSha } = payload ?? {};
+  const { path, frontmatter, body, images = [], baseSha, seriesMeta } = payload ?? {};
 
   if (typeof path !== "string" || !isAllowedContentPath(path) || !path.endsWith(".mdx")) {
     return jsonError("path not allowed", 400);
@@ -37,6 +38,12 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ env, request }) =
   for (const c of adds.categories) {
     if (c.length > 20) return jsonError(`新分类过长（≤20 字）：${c}`, 400);
   }
+  // 新系列显示标题（可选）：随保存同 commit 写入 series-meta.ts
+  const seriesDisplayTitle = typeof seriesMeta?.title === "string" ? seriesMeta.title.trim() : "";
+  if (seriesDisplayTitle.length > 40) return jsonError("系列显示标题过长（≤40 字）", 400);
+  const seriesDisplayDesc =
+    typeof seriesMeta?.description === "string" ? seriesMeta.description.trim() : "";
+  if (seriesDisplayDesc.length > 200) return jsonError("系列描述过长（≤200 字）", 400);
   for (const img of images) {
     if (!isAllowedContentPath(img.path) || img.path.endsWith(".mdx") || typeof img.base64 !== "string") {
       return jsonError(`image path not allowed: ${img.path}`, 400);
@@ -144,6 +151,19 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ env, request }) =
         src = next;
       }
       changes.push({ path: schemaPath, content: src });
+    }
+    // 系列中文显示标题：写入 series-meta.ts（已存在的系列跳过，不覆盖人工维护）
+    if (collection === "posts" && fm.series && seriesDisplayTitle) {
+      const metaPath = "src/lib/series-meta.ts";
+      const metaSrc = (await getFile(gh, metaPath)).content;
+      const nextMeta = extendSeriesMetaSource(metaSrc, fm.series, {
+        title: seriesDisplayTitle,
+        description: seriesDisplayDesc || undefined
+      });
+      if (nextMeta === null) {
+        return jsonError("series-meta.ts 结构已变化，无法自动写入显示标题；请先在本地添加", 502);
+      }
+      if (nextMeta !== metaSrc) changes.push({ path: metaPath, content: nextMeta });
     }
     const action = fm.draft ? "draft" : "post";
     const newTax = [...adds.categories, ...adds.series];
