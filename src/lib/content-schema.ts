@@ -21,7 +21,8 @@ export const SERIES = [
   "skills",
   "harness",
   "nginx",
-  "embodied-ai"
+  "embodied-ai",
+  "gpu"
 ] as const;
 
 export const NOTE_SUBJECTS = ["机器学习", "深度学习", "系统", "工具", "数学", "其他"] as const;
