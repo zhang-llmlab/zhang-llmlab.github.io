@@ -80,6 +80,7 @@ let slugHint: HTMLElement | null = null;
 let orderHint: HTMLElement | null = null;
 let listCache: any[] | null = null;
 let previewTimer: number | undefined;
+let originalSeries: string | null = null; // 编辑模式加载时的系列，用于判断是否新增/切换系列
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -209,19 +210,22 @@ async function refreshSeriesOrder() {
     orderHint.textContent = "";
     return;
   }
-  if (state.isNew) {
-    try {
-      const items = await fetchListOnce();
-      const orders = items
-        .filter((it) => it.series === series && typeof it.seriesOrder === "number")
-        .map((it) => it.seriesOrder);
-      state.fm.seriesOrder = nextSeriesOrder(orders);
-      orderHint.textContent = `自动编号 ${state.fm.seriesOrder}（文件名前缀 ${String(state.fm.seriesOrder).padStart(2, "0")}-）`;
-    } catch (err: any) {
-      orderHint.textContent = `编号获取失败：${err.message}`;
-    }
-  } else {
-    orderHint.textContent = `编号 ${state.fm.seriesOrder ?? "?"}（编辑时保持不变）`;
+  // 编辑模式且系列未变：保持原编号；新增/切换系列时自动取下一编号
+  if (!state.isNew && series === originalSeries && typeof state.fm.seriesOrder === "number") {
+    orderHint.textContent = `编号 ${state.fm.seriesOrder}（编辑时保持不变）`;
+    return;
+  }
+  try {
+    const items = await fetchListOnce();
+    const orders = items
+      .filter((it) => it.series === series && it.path !== state.path && typeof it.seriesOrder === "number")
+      .map((it) => it.seriesOrder);
+    state.fm.seriesOrder = nextSeriesOrder(orders);
+    orderHint.textContent = state.isNew
+      ? `自动编号 ${state.fm.seriesOrder}（文件名前缀 ${String(state.fm.seriesOrder).padStart(2, "0")}-）`
+      : `自动编号 ${state.fm.seriesOrder}（加入系列时自动分配，原系列将自动重新连号）`;
+  } catch (err: any) {
+    orderHint.textContent = `编号获取失败：${err.message}`;
   }
 }
 
@@ -383,6 +387,13 @@ async function save(draft: boolean) {
       return;
     }
     state.path = currentNewPath();
+  } else if (state.collection === "posts" && state.fm.series && !state.fm.seriesOrder) {
+    // 编辑旧文新增系列：编号可能尚未异步就绪，保存前兜底取号
+    await refreshSeriesOrder();
+    if (!state.fm.seriesOrder) {
+      setStatus("系列编号未就绪，请稍候重试", true);
+      return;
+    }
   }
   const body = state.view?.state.doc.toString() ?? "";
   const buttons = document.querySelectorAll<HTMLButtonElement>(".edit-actions button");
@@ -414,6 +425,7 @@ async function save(draft: boolean) {
     state.images = [];
     const wasNew = state.isNew;
     state.isNew = false;
+    originalSeries = typeof state.fm.series === "string" && state.fm.series ? state.fm.series : null;
     $("btn-delete").hidden = false;
     if (wasNew) {
       history.replaceState(null, "", `/admin/edit?path=${encodeURIComponent(state.path)}`);
@@ -521,6 +533,7 @@ export async function bootEditor() {
     const data = await res.json();
     const parsed = parseFrontmatter(data.content);
     state.fm = parsed?.data ?? {};
+    originalSeries = typeof state.fm.series === "string" && state.fm.series ? state.fm.series : null;
     state.baseSha = data.sha;
     $("btn-delete").hidden = false;
     renderForm();
@@ -529,6 +542,7 @@ export async function bootEditor() {
   } else {
     // 新建模式
     state.isNew = true;
+    originalSeries = null;
     state.collection = collection && ["posts", "notes", "gated", "projects"].includes(collection) ? collection : "posts";
     state.fm = { pubDate: new Date().toISOString().slice(0, 10), draft: true };
     renderForm();

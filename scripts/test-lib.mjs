@@ -35,6 +35,8 @@ export * as gatedAuth from ${JSON.stringify(join(libDir, "gated-auth.ts"))};
 export * as contentSchema from ${JSON.stringify(join(libDir, "content-schema.ts"))};
 export * as frontmatter from ${JSON.stringify(join(libDir, "frontmatter.ts"))};
 export * as githubApi from ${JSON.stringify(join(libDir, "github-api.ts"))};
+export { onRequestPost as adminSave } from ${JSON.stringify(join(__dirname, "..", "functions", "admin", "api", "save.ts"))};
+export { onRequestPost as adminDelete } from ${JSON.stringify(join(__dirname, "..", "functions", "admin", "api", "delete.ts"))};
 `
 );
 const outFile = join(outDir, "bundle.mjs");
@@ -49,7 +51,7 @@ await build({
 });
 
 const mod = await import(pathToFileURL(outFile).href);
-const { excerpt, readingTime, SERIES_META, gatedAuth, contentSchema, frontmatter, githubApi } = mod;
+const { excerpt, readingTime, SERIES_META, gatedAuth, contentSchema, frontmatter, githubApi, adminSave, adminDelete } = mod;
 
 let passed = 0;
 async function test(name, fn) {
@@ -253,6 +255,52 @@ await test("relativeImageRef：文章目录基准的相对引用", () => {
     "./bar/x.jpg"
   );
 });
+await test("planSeriesMaintenance：编辑旧文新增系列自动取号（修复 series/seriesOrder 成对报错）", () => {
+  const posts = [
+    { path: "src/content/posts/pytorch/01-a.mdx", fm: { series: "pytorch", seriesOrder: 1 } },
+    { path: "src/content/posts/pytorch/02-b.mdx", fm: { series: "pytorch", seriesOrder: 2 } }
+  ];
+  // 编辑无系列旧文，填 series 但缺 seriesOrder → 分配 max+1
+  const r = contentSchema.planSeriesMaintenance({}, { series: "pytorch" }, false, posts);
+  assert.equal(r.assignOrder, 3);
+  assert.deepEqual(r.renumber, []);
+  // 空系列 → 从 1 开始
+  assert.equal(contentSchema.planSeriesMaintenance({}, { series: "gpu" }, false, posts).assignOrder, 1);
+  // 编辑时系列未变且已有编号 → 不动
+  const keep = contentSchema.planSeriesMaintenance(
+    { series: "pytorch", seriesOrder: 2 },
+    { series: "pytorch", seriesOrder: 2 },
+    false,
+    posts
+  );
+  assert.equal(keep.assignOrder, null);
+  assert.deepEqual(keep.renumber, []);
+  // 新建已带编号 → 信任客户端，不重新取号
+  assert.equal(contentSchema.planSeriesMaintenance({}, { series: "pytorch", seriesOrder: 3 }, true, posts).assignOrder, null);
+});
+await test("planSeriesMaintenance：移出/切换系列时原系列重新连号", () => {
+  const posts = [
+    { path: "p1.mdx", fm: { series: "pytorch", seriesOrder: 1 } },
+    { path: "p3.mdx", fm: { series: "pytorch", seriesOrder: 3 } },
+    { path: "g1.mdx", fm: { series: "gpu", seriesOrder: 1 } }
+  ];
+  // 清空系列（本文原为 pytorch#2）→ 剩余 1,3 重连为 1,2
+  const removed = contentSchema.planSeriesMaintenance({ series: "pytorch", seriesOrder: 2 }, {}, false, posts);
+  assert.equal(removed.assignOrder, null);
+  assert.deepEqual(removed.renumber, [{ path: "p3.mdx", order: 2 }]);
+  // 切换 pytorch#2 → gpu：gpu 取 2，pytorch 剩余重连号
+  const switched = contentSchema.planSeriesMaintenance(
+    { series: "pytorch", seriesOrder: 2 },
+    { series: "gpu", seriesOrder: 2 },
+    false,
+    posts
+  );
+  assert.equal(switched.assignOrder, 2);
+  assert.deepEqual(switched.renumber, [{ path: "p3.mdx", order: 2 }]);
+  // 移出后剩余本就连续 → 无需重连
+  const noGap = contentSchema.planSeriesMaintenance({ series: "gpu", seriesOrder: 2 }, {}, false, posts);
+  assert.deepEqual(noGap.renumber, []);
+});
 
 console.log("frontmatter");
 await test("parse：标量/数组/嵌套/布尔/数字", () => {
@@ -381,6 +429,98 @@ await test("suggestSlug：英文词 kebab、纯中文回退日期+随机", async
   assert.equal(contentSchema.suggestSlug("LangGraph 入门", "posts", "2026-11-23", "ab12"), "langgraph");
   assert.equal(contentSchema.suggestSlug("纯中文标题", "notes", "2026-11-23", "ab12"), "notes-2026-11-23-ab12");
   assert.equal(contentSchema.suggestSlug("", "posts", "2026-11-23", "ab12"), "posts-2026-11-23-ab12");
+});
+
+console.log("admin save/delete（mock GitHub API）");
+await test("系列编号自动维护：编辑加系列/删除重连号/切换系列/新建缺编号", async () => {
+  const env = { GITHUB_TOKEN: "t", GITHUB_REPO: "o/r" };
+  const base = { title: "T", pubDate: "2026-12-18", category: "机器学习", draft: true };
+  const post = (fm) => frontmatter.stringifyFrontmatter("posts", fm) + "\n\nbody\n";
+  const files = new Map(Object.entries({
+    "src/content/posts/pytorch/01-a.mdx": post({ ...base, series: "pytorch", seriesOrder: 1 }),
+    "src/content/posts/pytorch/02-b.mdx": post({ ...base, series: "pytorch", seriesOrder: 2 }),
+    "src/content/posts/pytorch/03-c.mdx": post({ ...base, series: "pytorch", seriesOrder: 3 }),
+    "src/content/posts/nginx/01-n.mdx": post({ ...base, series: "nginx", seriesOrder: 1 }),
+    "src/content/posts/misc/target.mdx": post({ ...base })
+  }));
+  const blobs = new Map();
+  let n = 0;
+  const shaOf = (path) => {
+    let h = 0;
+    for (const c of files.get(path)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return "s" + h;
+  };
+  const pfx = "/repos/o/r";
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const p = new URL(String(url)).pathname;
+    if (p === `${pfx}/git/ref/heads/main`) return Response.json({ object: { sha: "head" } });
+    if (p === `${pfx}/git/commits/head`) return Response.json({ tree: { sha: "tree" } });
+    if (p === `${pfx}/git/trees/tree`) {
+      return Response.json({ tree: [...files.keys()].map((path) => ({ path, sha: shaOf(path), type: "blob" })) });
+    }
+    if (p.startsWith(`${pfx}/contents/`)) {
+      const path = decodeURIComponent(p.slice(`${pfx}/contents/`.length));
+      if (!files.has(path)) return Response.json({ message: "Not Found" }, { status: 404 });
+      return Response.json({ content: githubApi.utf8ToBase64(files.get(path)), sha: shaOf(path) });
+    }
+    if (p === `${pfx}/git/blobs` && init?.method === "POST") {
+      const sha = "blob" + ++n;
+      blobs.set(sha, githubApi.base64ToUtf8(JSON.parse(init.body).content));
+      return Response.json({ sha });
+    }
+    if (p === `${pfx}/git/trees` && init?.method === "POST") {
+      for (const e of JSON.parse(init.body).tree) {
+        if (e.sha === null) files.delete(e.path);
+        else files.set(e.path, blobs.get(e.sha));
+      }
+      return Response.json({ sha: "tree" });
+    }
+    if (p === `${pfx}/git/commits` && init?.method === "POST") return Response.json({ sha: "c" + ++n });
+    if (p === `${pfx}/git/refs/heads/main` && init?.method === "PATCH") return Response.json({});
+    throw new Error("unexpected " + p);
+  };
+  const call = (handler, payload) =>
+    handler({ env, request: new Request("http://x/admin/api/x", { method: "POST", body: JSON.stringify(payload) }) });
+  const orderOf = (path) => Number(files.get(path).match(/seriesOrder: (\d+)/)?.[1]);
+  const target = "src/content/posts/misc/target.mdx";
+  try {
+    // 1）复现缺陷载荷：编辑无系列旧文，填 series 但缺 seriesOrder → 200 且自动取 max+1
+    let r = await call(adminSave, {
+      path: target,
+      frontmatter: { ...base, series: "pytorch" },
+      body: "body",
+      baseSha: shaOf(target)
+    });
+    assert.equal(r.status, 200, `编辑加系列应成功：${JSON.stringify(await r.clone().json())}`);
+    assert.equal(orderOf(target), 4);
+    // 2）删除系列中间的 02-b → 03-c 与 target 同 commit 重连号
+    r = await call(adminDelete, { path: "src/content/posts/pytorch/02-b.mdx", baseSha: shaOf("src/content/posts/pytorch/02-b.mdx") });
+    assert.equal(r.status, 200);
+    assert.ok(!files.has("src/content/posts/pytorch/02-b.mdx"));
+    assert.equal(orderOf("src/content/posts/pytorch/03-c.mdx"), 2);
+    assert.equal(orderOf(target), 3);
+    // 3）切换系列 pytorch → nginx（客户端仍带旧编号）→ nginx 取 2，pytorch 剩余已连续不动
+    r = await call(adminSave, {
+      path: target,
+      frontmatter: { ...base, series: "nginx", seriesOrder: 3 },
+      body: "body",
+      baseSha: shaOf(target)
+    });
+    assert.equal(r.status, 200);
+    assert.equal(orderOf(target), 2);
+    assert.equal(orderOf("src/content/posts/pytorch/03-c.mdx"), 2);
+    // 4）新建文章带系列但缺编号 → 服务端兜底取号
+    r = await call(adminSave, {
+      path: "src/content/posts/pytorch/09-new.mdx",
+      frontmatter: { ...base, series: "pytorch" },
+      body: "body"
+    });
+    assert.equal(r.status, 200);
+    assert.equal(orderOf("src/content/posts/pytorch/09-new.mdx"), 3);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });
 
 console.log(`\n${passed} passed`);

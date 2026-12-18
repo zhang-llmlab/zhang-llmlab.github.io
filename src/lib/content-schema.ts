@@ -100,6 +100,40 @@ export function nextSeriesOrder(orders: number[]): number {
   return orders.length ? Math.max(...orders) + 1 : 1;
 }
 
+/** posts 系列编号维护计划（纯函数，save.ts 调用）：
+ *  - 填了 series 但缺 seriesOrder（编辑旧文新增系列）→ 分配该系列最大编号+1
+ *  - 编辑时切换系列 → 在新系列重新取号
+ *  - 离开原系列（清空/切换）→ 原系列剩余文章重新连号（lint 要求 1..N）
+ *  posts 为仓库中其他 posts 文章（不含本文）的 frontmatter。 */
+export function planSeriesMaintenance(
+  oldFm: FM,
+  fm: FM,
+  isNew: boolean,
+  posts: { path: string; fm: FM }[]
+): { assignOrder: number | null; renumber: { path: string; order: number }[] } {
+  const oldSeries = typeof oldFm.series === "string" && oldFm.series ? oldFm.series : null;
+  const newSeries = typeof fm.series === "string" && fm.series ? fm.series : null;
+  const needAssign = !!newSeries && (fm.seriesOrder == null || (!isNew && newSeries !== oldSeries));
+  const leftOld = !!oldSeries && oldSeries !== newSeries;
+  let assignOrder: number | null = null;
+  const renumber: { path: string; order: number }[] = [];
+  if (needAssign) {
+    const orders = posts
+      .filter((e) => e.fm.series === newSeries && Number.isInteger(e.fm.seriesOrder))
+      .map((e) => e.fm.seriesOrder);
+    assignOrder = nextSeriesOrder(orders);
+  }
+  if (leftOld) {
+    const remaining = posts
+      .filter((e) => e.fm.series === oldSeries && Number.isInteger(e.fm.seriesOrder))
+      .sort((a, b) => a.fm.seriesOrder - b.fm.seriesOrder);
+    remaining.forEach((e, i) => {
+      if (e.fm.seriesOrder !== i + 1) renumber.push({ path: e.path, order: i + 1 });
+    });
+  }
+  return { assignOrder, renumber };
+}
+
 export function buildContentPath(
   collection: CollectionName,
   opts: { slug: string; series?: string; seriesOrder?: number }

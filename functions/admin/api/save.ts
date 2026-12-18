@@ -1,12 +1,13 @@
 import { commitFiles, getFile, listTree, type FileChange } from "../../../src/lib/github-api";
-import { stringifyFrontmatter } from "../../../src/lib/frontmatter";
+import { parseFrontmatter, stringifyFrontmatter } from "../../../src/lib/frontmatter";
 import {
   isAllowedContentPath,
   collectionOfPath,
   validateFrontmatter,
   taxonomyAdditions,
   extendEnumSource,
-  isValidSlug
+  isValidSlug,
+  planSeriesMaintenance
 } from "../../../src/lib/content-schema";
 import { githubEnv, type AdminEnv } from "../../../src/lib/admin-env";
 
@@ -36,10 +37,6 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ env, request }) =
   for (const c of adds.categories) {
     if (c.length > 20) return jsonError(`新分类过长（≤20 字）：${c}`, 400);
   }
-  const errs = validateFrontmatter(collection, fm, adds);
-  if (errs.length) {
-    return Response.json({ error: "validation", fields: errs }, { status: 400 });
-  }
   for (const img of images) {
     if (!isAllowedContentPath(img.path) || img.path.endsWith(".mdx") || typeof img.base64 !== "string") {
       return jsonError(`image path not allowed: ${img.path}`, 400);
@@ -47,14 +44,17 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ env, request }) =
   }
   if (typeof body !== "string") return jsonError("body must be string", 400);
 
+  const seriesFixups: FileChange[] = [];
   try {
     const gh = githubEnv(env);
     // 并发冲突：编辑已有文章时校验基线 sha
+    let oldFm: Record<string, any> = {};
     if (baseSha) {
       const current = await getFile(gh, path).catch(() => null);
       if (current && current.sha !== baseSha) {
         return jsonError("文章已被外部修改（本地 git 或另一会话），请刷新加载最新版", 409);
       }
+      if (current) oldFm = parseFrontmatter(current.content)?.data ?? {};
     }
     // 新建文章：路径已存在则拒绝覆盖（自动 slug 可能撞车）
     if (!baseSha) {
@@ -77,10 +77,56 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ env, request }) =
         }
       }
     }
+    // posts 系列编号自动维护（纯逻辑见 planSeriesMaintenance）：
+    // 编辑旧文新增/切换系列自动取号；离开原系列时同 commit 重新连号
+    if (collection === "posts") {
+      const oldSeries = typeof oldFm.series === "string" && oldFm.series ? oldFm.series : null;
+      const newSeries = typeof fm.series === "string" && fm.series ? fm.series : null;
+      const mayNeedScan =
+        (!!newSeries && (fm.seriesOrder == null || (!!baseSha && newSeries !== oldSeries))) ||
+        (!!oldSeries && oldSeries !== newSeries);
+      if (mayNeedScan) {
+        const tree = await listTree(gh);
+        const postPaths = tree.filter(
+          (t) =>
+            t.type === "blob" &&
+            t.path.endsWith(".mdx") &&
+            t.path.startsWith("src/content/posts/") &&
+            t.path !== path &&
+            !t.path.split("/").some((s) => s.startsWith("_") || s.startsWith("."))
+        );
+        const entries: { path: string; fm: Record<string, any>; body: string }[] = [];
+        for (let i = 0; i < postPaths.length; i += 8) {
+          const batch = await Promise.all(
+            postPaths.slice(i, i + 8).map(async (t) => {
+              const f = await getFile(gh, t.path);
+              const parsed = parseFrontmatter(f.content);
+              return { path: t.path, fm: parsed?.data ?? {}, body: parsed?.body ?? "" };
+            })
+          );
+          entries.push(...batch);
+        }
+        const plan = planSeriesMaintenance(oldFm, fm, !baseSha, entries);
+        if (plan.assignOrder != null) fm.seriesOrder = plan.assignOrder;
+        for (const r of plan.renumber) {
+          const e = entries.find((x) => x.path === r.path)!;
+          e.fm.seriesOrder = r.order;
+          seriesFixups.push({
+            path: e.path,
+            content: stringifyFrontmatter("posts", e.fm) + "\n\n" + e.body.replace(/^\n+/, "") + "\n"
+          });
+        }
+      }
+    }
+    const errs = validateFrontmatter(collection, fm, adds);
+    if (errs.length) {
+      return Response.json({ error: "validation", fields: errs }, { status: 400 });
+    }
     const mdx = stringifyFrontmatter(collection, fm) + "\n\n" + body.replace(/^\n+/, "") + "\n";
     const changes: FileChange[] = [
       { path, content: mdx },
-      ...images.map((i: any) => ({ path: i.path, base64: i.base64 }))
+      ...images.map((i: any) => ({ path: i.path, base64: i.base64 })),
+      ...seriesFixups
     ];
     // 新分类/系列写入 content-schema.ts 枚举，与文章同一次原子 commit
     if (adds.categories.length || adds.series.length) {
