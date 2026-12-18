@@ -9,7 +9,8 @@ export const CATEGORIES = [
   "Agent 工程",
   "强化学习",
   "工具与笔记",
-  "具身智能"
+  "具身智能",
+  "GPU硬件基础"
 ] as const;
 
 export const SERIES = [
