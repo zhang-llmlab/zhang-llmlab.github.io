@@ -221,3 +221,94 @@ export function extendSeriesMetaSource(
     src.slice(m.index! + m[0].length)
   );
 }
+
+/** 解析枚举数组源码为值列表；结构不匹配返回 null。 */
+export function parseEnumSource(src: string, name: "CATEGORIES" | "SERIES"): string[] | null {
+  const m = src.match(new RegExp(`export const ${name} = \\[([\\s\\S]*?)\\] as const;`));
+  if (!m) return null;
+  const vals: string[] = [];
+  for (const item of m[1].split(",")) {
+    const t = item.trim();
+    if (!t) continue;
+    if (!/^"(?:[^"\\]|\\.)*"$/.test(t)) return null;
+    vals.push(JSON.parse(t));
+  }
+  return vals;
+}
+
+/** 以给定值列表重写枚举数组（增/删/改名共用）；结构不匹配返回 null。 */
+export function rewriteEnumSource(
+  src: string,
+  name: "CATEGORIES" | "SERIES",
+  values: string[]
+): string | null {
+  const re = new RegExp(`export const ${name} = \\[([\\s\\S]*?)\\] as const;`);
+  const m = src.match(re);
+  if (!m) return null;
+  const body = values.map((v) => `  ${JSON.stringify(v)}`).join(",\n") + "\n";
+  return (
+    src.slice(0, m.index!) +
+    `export const ${name} = [` +
+    body +
+    "] as const;" +
+    src.slice(m.index! + m[0].length)
+  );
+}
+
+export interface SeriesMetaLike {
+  slug: string;
+  title: string;
+  description?: string;
+}
+
+/** 解析 SERIES_META 对象源码为条目列表；任何条目格式漂移返回 null（拒绝自动改）。 */
+export function parseSeriesMetaSource(src: string): SeriesMetaLike[] | null {
+  const m = src.match(/export const SERIES_META: Record<string, SeriesMetaEntry> = \{([\s\S]*?)\n\};/);
+  if (!m) return null;
+  const body = m[1];
+  const entries: SeriesMetaLike[] = [];
+  const re = new RegExp(
+    "(?:^|\\n)  (?:\"([a-z0-9-]+)\"|([a-z0-9-]+)): \\{\\n([\\s\\S]*?)\\n  \\}(,?)(?=\\n|$)",
+    "g"
+  );
+  let last = 0;
+  let mm: RegExpExecArray | null;
+  while ((mm = re.exec(body))) {
+    if (body.slice(last, mm.index).trim()) return null;
+    const inner = mm[3];
+    const t = inner.match(/^    title: (".*"),?$/m);
+    const d = inner.match(/^    description: (".*"),?$/m);
+    const lines = inner.split("\n").filter((l) => l.trim());
+    if (!t || lines.length !== (d ? 2 : 1)) return null;
+    entries.push({
+      slug: mm[1] ?? mm[2],
+      title: JSON.parse(t[1]),
+      description: d ? JSON.parse(d[1]) : undefined
+    });
+    last = re.lastIndex;
+  }
+  if (body.slice(last).trim()) return null;
+  return entries;
+}
+
+/** 以给定条目列表重写 SERIES_META 对象（增/删/改/改名共用）；结构不匹配返回 null。 */
+export function rewriteSeriesMetaSource(src: string, entries: SeriesMetaLike[]): string | null {
+  const re = /export const SERIES_META: Record<string, SeriesMetaEntry> = \{[\s\S]*?\n\};/;
+  const m = src.match(re);
+  if (!m) return null;
+  const body = entries
+    .map(
+      (e) =>
+        `  ${JSON.stringify(e.slug)}: {\n    title: ${JSON.stringify(e.title)}` +
+        (e.description ? `,\n    description: ${JSON.stringify(e.description)}` : "") +
+        "\n  }"
+    )
+    .join(",\n");
+  return (
+    src.slice(0, m.index!) +
+    "export const SERIES_META: Record<string, SeriesMetaEntry> = {\n" +
+    body +
+    "\n};" +
+    src.slice(m.index! + m[0].length)
+  );
+}

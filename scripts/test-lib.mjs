@@ -37,6 +37,7 @@ export * as frontmatter from ${JSON.stringify(join(libDir, "frontmatter.ts"))};
 export * as githubApi from ${JSON.stringify(join(libDir, "github-api.ts"))};
 export { onRequestPost as adminSave } from ${JSON.stringify(join(__dirname, "..", "functions", "admin", "api", "save.ts"))};
 export { onRequestPost as adminDelete } from ${JSON.stringify(join(__dirname, "..", "functions", "admin", "api", "delete.ts"))};
+export { onRequestGet as adminSeriesGet, onRequestPost as adminSeriesPost } from ${JSON.stringify(join(__dirname, "..", "functions", "admin", "api", "series.ts"))};
 `
 );
 const outFile = join(outDir, "bundle.mjs");
@@ -51,7 +52,7 @@ await build({
 });
 
 const mod = await import(pathToFileURL(outFile).href);
-const { excerpt, readingTime, SERIES_META, gatedAuth, contentSchema, frontmatter, githubApi, adminSave, adminDelete } = mod;
+const { excerpt, readingTime, SERIES_META, gatedAuth, contentSchema, frontmatter, githubApi, adminSave, adminDelete, adminSeriesGet, adminSeriesPost } = mod;
 
 let passed = 0;
 async function test(name, fn) {
@@ -628,6 +629,110 @@ await test("新系列同 commit 扩枚举并写入中文显示标题（重复保
       seriesMeta: { title: "长".repeat(41) }
     });
     assert.equal(r.status, 400);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+await test("枚举/meta 解析重写：语义 roundtrip + 格式漂移拒绝", async () => {
+  const { readFileSync } = await import("node:fs");
+  const schema = readFileSync(join(libDir, "content-schema.ts"), "utf8");
+  const meta = readFileSync(join(libDir, "series-meta.ts"), "utf8");
+  const vals = contentSchema.parseEnumSource(schema, "SERIES");
+  assert.ok(vals.includes("gpu"));
+  const rewritten = contentSchema.rewriteEnumSource(schema, "SERIES", [...vals, "demo-x"]);
+  assert.deepEqual(contentSchema.parseEnumSource(rewritten, "SERIES"), [...vals, "demo-x"]);
+  assert.equal(contentSchema.parseEnumSource("export const SERIES = 1;", "SERIES"), null);
+  const entries = contentSchema.parseSeriesMetaSource(meta);
+  assert.ok(entries.length >= 8);
+  const meta2 = contentSchema.rewriteSeriesMetaSource(meta, entries);
+  assert.deepEqual(contentSchema.parseSeriesMetaSource(meta2), entries);
+  assert.equal(contentSchema.parseSeriesMetaSource(meta.replace('title: "', 'titulo: "')), null);
+  assert.equal(contentSchema.rewriteSeriesMetaSource("nope", entries), null);
+});
+await test("专题管理 API：列表/新建/改标题/改名迁移文章/在用拒删/空专题可删", async () => {
+  const { readFileSync } = await import("node:fs");
+  const env = { GITHUB_TOKEN: "t", GITHUB_REPO: "o/r" };
+  const gpuPost = "src/content/posts/misc/gpu-cpu.mdx";
+  const files = new Map([
+    ["src/lib/content-schema.ts", readFileSync(join(libDir, "content-schema.ts"), "utf8")],
+    ["src/lib/series-meta.ts", readFileSync(join(libDir, "series-meta.ts"), "utf8")],
+    [gpuPost, frontmatter.stringifyFrontmatter("posts", { title: "G", pubDate: "2026-12-18", category: "机器学习", series: "gpu", seriesOrder: 1 }) + "\n\nbody\n"]
+  ]);
+  const blobs = new Map();
+  let n = 0;
+  const shaOf = (path) => {
+    let h = 0;
+    for (const c of files.get(path)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return "s" + h;
+  };
+  const pfx = "/repos/o/r";
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const p = new URL(String(url)).pathname;
+    if (p === `${pfx}/git/ref/heads/main`) return Response.json({ object: { sha: "head" } });
+    if (p === `${pfx}/git/commits/head`) return Response.json({ tree: { sha: "tree" } });
+    if (p === `${pfx}/git/trees/tree`) {
+      return Response.json({ tree: [...files.keys()].map((path) => ({ path, sha: shaOf(path), type: "blob" })) });
+    }
+    if (p.startsWith(`${pfx}/contents/`)) {
+      const path = decodeURIComponent(p.slice(`${pfx}/contents/`.length));
+      if (!files.has(path)) return Response.json({ message: "Not Found" }, { status: 404 });
+      return Response.json({ content: githubApi.utf8ToBase64(files.get(path)), sha: shaOf(path) });
+    }
+    if (p === `${pfx}/git/blobs` && init?.method === "POST") {
+      const sha = "blob" + ++n;
+      blobs.set(sha, githubApi.base64ToUtf8(JSON.parse(init.body).content));
+      return Response.json({ sha });
+    }
+    if (p === `${pfx}/git/trees` && init?.method === "POST") {
+      for (const e of JSON.parse(init.body).tree) {
+        if (e.sha === null) files.delete(e.path);
+        else files.set(e.path, blobs.get(e.sha));
+      }
+      return Response.json({ sha: "tree" });
+    }
+    if (p === `${pfx}/git/commits` && init?.method === "POST") return Response.json({ sha: "c" + ++n });
+    if (p === `${pfx}/git/refs/heads/main` && init?.method === "PATCH") return Response.json({});
+    throw new Error("unexpected " + p);
+  };
+  const post = (payload) =>
+    adminSeriesPost({ env, request: new Request("http://x/admin/api/series", { method: "POST", body: JSON.stringify(payload) }) });
+  const get = () => adminSeriesGet({ env, request: new Request("http://x/admin/api/series") });
+  try {
+    // 列表：gpu 计数 1，含显示标题（meta 无 gpu → 空）
+    let list = (await (await get()).json()).series;
+    const gpu = list.find((s) => s.slug === "gpu");
+    assert.equal(gpu.count, 1);
+    assert.equal(list.find((s) => s.slug === "pytorch").title, "PyTorch 深度学习基础");
+    // 新建：枚举 + meta 同 commit
+    let r = await post({ action: "create", slug: "rl-basics", title: "强化学习基础", description: "从 MDP 到 PPO" });
+    assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
+    assert.ok(files.get("src/lib/content-schema.ts").includes('"rl-basics"'));
+    assert.ok(files.get("src/lib/series-meta.ts").includes('title: "强化学习基础"'));
+    // 重复新建 409；缺标题 400
+    assert.equal((await post({ action: "create", slug: "rl-basics", title: "X" })).status, 409);
+    assert.equal((await post({ action: "create", slug: "xx-yy" })).status, 400);
+    // 改标题：meta 更新、枚举不变
+    r = await post({ action: "update", slug: "rl-basics", title: "RL 基础" });
+    assert.equal(r.status, 200);
+    assert.ok(files.get("src/lib/series-meta.ts").includes('title: "RL 基础"'));
+    // 改名 gpu → gpu-hw：文章 series 同步迁移
+    r = await post({ action: "update", slug: "gpu", newSlug: "gpu-hw", title: "GPU 硬件基础" });
+    assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
+    assert.ok(files.get(gpuPost).includes('series: "gpu-hw"'));
+    assert.ok(files.get("src/lib/content-schema.ts").includes('"gpu-hw"'));
+    assert.ok(!files.get("src/lib/content-schema.ts").includes('"gpu"'));
+    assert.ok(files.get("src/lib/series-meta.ts").includes('"gpu-hw": {'));
+    // 在用专题拒删
+    assert.equal((await post({ action: "delete", slug: "gpu-hw" })).status, 409);
+    // 空专题可删：枚举 + meta 同 commit 移除
+    r = await post({ action: "delete", slug: "rl-basics" });
+    assert.equal(r.status, 200);
+    assert.ok(!files.get("src/lib/content-schema.ts").includes('"rl-basics"'));
+    assert.ok(!files.get("src/lib/series-meta.ts").includes("rl-basics"));
+    list = (await (await get()).json()).series;
+    assert.ok(list.find((s) => s.slug === "gpu-hw"));
+    assert.ok(!list.find((s) => s.slug === "rl-basics"));
   } finally {
     globalThis.fetch = origFetch;
   }

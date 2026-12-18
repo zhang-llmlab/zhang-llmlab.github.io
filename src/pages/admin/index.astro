@@ -32,6 +32,27 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
       </thead>
       <tbody id="post-rows"></tbody>
     </table>
+
+    <section class="series-mgr">
+      <header class="admin-head">
+        <h2>专题管理</h2>
+        <span id="series-status" class="status"></span>
+      </header>
+      <form id="series-form" class="series-form">
+        <input id="s-slug" type="text" placeholder="slug（kebab-case）" />
+        <input id="s-newslug" type="text" placeholder="新 slug（留空不改）" hidden />
+        <input id="s-title" type="text" placeholder="中文显示标题" />
+        <input id="s-desc" type="text" placeholder="描述（可选）" />
+        <button class="btn" type="submit" id="s-submit">＋ 新建专题</button>
+        <button class="btn" type="button" id="s-cancel" hidden>取消</button>
+      </form>
+      <table class="post-table">
+        <thead>
+          <tr><th>slug</th><th>显示标题</th><th>篇数</th><th>操作</th></tr>
+        </thead>
+        <tbody id="series-rows"></tbody>
+      </table>
+    </section>
   </main>
 
   <script>
@@ -90,6 +111,121 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
     fSearch.addEventListener("input", render);
     fDraft.addEventListener("change", render);
     load();
+
+    // ---------- 专题管理 ----------
+    const seriesRows = document.getElementById("series-rows")!;
+    const seriesStatus = document.getElementById("series-status")!;
+    const sForm = document.getElementById("series-form") as HTMLFormElement;
+    const sSlug = document.getElementById("s-slug") as HTMLInputElement;
+    const sNewSlug = document.getElementById("s-newslug") as HTMLInputElement;
+    const sTitle = document.getElementById("s-title") as HTMLInputElement;
+    const sDesc = document.getElementById("s-desc") as HTMLInputElement;
+    const sSubmit = document.getElementById("s-submit") as HTMLButtonElement;
+    const sCancel = document.getElementById("s-cancel") as HTMLButtonElement;
+    let seriesItems: any[] = [];
+    let editingSlug: string | null = null;
+
+    function renderSeries() {
+      seriesRows.innerHTML = "";
+      for (const s of seriesItems) {
+        const tr = document.createElement("tr");
+        const tdSlug = document.createElement("td");
+        tdSlug.textContent = s.slug;
+        const tdTitle = document.createElement("td");
+        tdTitle.textContent = s.title || "—";
+        const tdCount = document.createElement("td");
+        tdCount.textContent = String(s.count);
+        const tdOps = document.createElement("td");
+        const bEdit = document.createElement("button");
+        bEdit.type = "button";
+        bEdit.className = "btn btn-sm";
+        bEdit.textContent = "编辑";
+        bEdit.addEventListener("click", () => {
+          editingSlug = s.slug;
+          sSlug.value = s.slug;
+          sSlug.readOnly = true;
+          sNewSlug.hidden = false;
+          sNewSlug.value = "";
+          sTitle.value = s.title;
+          sDesc.value = s.description;
+          sSubmit.textContent = "保存修改";
+          sCancel.hidden = false;
+          sTitle.focus();
+        });
+        const bDel = document.createElement("button");
+        bDel.type = "button";
+        bDel.className = "btn btn-sm btn-del";
+        bDel.textContent = "删除";
+        bDel.addEventListener("click", async () => {
+          if (!confirm(`删除专题「${s.slug}」？其下文章需先移出。`)) return;
+          await submitSeries({ action: "delete", slug: s.slug });
+        });
+        tdOps.append(bEdit, bDel);
+        tr.append(tdSlug, tdTitle, tdCount, tdOps);
+        seriesRows.appendChild(tr);
+      }
+      seriesStatus.textContent = `${seriesItems.length} 个专题`;
+    }
+
+    async function loadSeries() {
+      try {
+        const res = await fetch("/admin/api/series");
+        if (res.status === 401) { location.reload(); return; }
+        if (!res.ok) throw new Error((await res.json()).error ?? res.status);
+        seriesItems = (await res.json()).series;
+        renderSeries();
+      } catch (err: any) {
+        seriesStatus.textContent = `专题加载失败：${err.message}`;
+      }
+    }
+
+    function resetSeriesForm() {
+      editingSlug = null;
+      sSlug.readOnly = false;
+      sForm.reset();
+      sNewSlug.hidden = true;
+      sSubmit.textContent = "＋ 新建专题";
+      sCancel.hidden = true;
+    }
+
+    async function submitSeries(payload: any) {
+      seriesStatus.textContent = "提交中…";
+      try {
+        const res = await fetch("/admin/api/series", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (res.status === 401) { location.reload(); return; }
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? res.status);
+        seriesStatus.textContent = "已提交，站点重建后生效（约 1 分钟）";
+        resetSeriesForm();
+        await loadSeries();
+        load(); // 改名/删除可能影响文章列表的系列列
+      } catch (err: any) {
+        seriesStatus.textContent = `失败：${err.message}`;
+      }
+    }
+
+    sCancel.addEventListener("click", resetSeriesForm);
+    sForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const title = sTitle.value.trim();
+      const description = sDesc.value.trim();
+      if (editingSlug) {
+        submitSeries({
+          action: "update",
+          slug: editingSlug,
+          newSlug: sNewSlug.value.trim() || undefined,
+          title,
+          description
+        });
+      } else {
+        submitSeries({ action: "create", slug: sSlug.value.trim(), title, description });
+      }
+    });
+    loadSeries();
   </script>
 </BaseLayout>
 
@@ -121,4 +257,14 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
   .post-table a:hover { color: var(--link-hover); }
   .tag-draft { color: var(--accent); font-size: .78rem; border: 1px solid var(--accent-line); border-radius: 4px; padding: .1rem .4rem; }
   .tag-live { color: var(--ink-mute); font-size: .78rem; }
+  .series-mgr { margin-top: 2.5rem; }
+  .series-mgr h2 { margin: 0; font-size: 1.1rem; }
+  .series-form { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .series-form input {
+    padding: .4rem .6rem; background: var(--bg-elevated); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 6px; font-size: .85rem;
+  }
+  .series-form input[readonly] { color: var(--ink-mute); }
+  .btn-sm { padding: .2rem .6rem; font-size: .78rem; margin-right: .4rem; cursor: pointer; }
+  .btn-del:hover { border-color: var(--accent); color: var(--accent); }
 </style>

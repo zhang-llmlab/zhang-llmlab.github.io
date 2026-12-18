@@ -84,6 +84,8 @@ let originalSeries: string | null = null; // 编辑模式加载时的系列，�
 let seriesTitleWrap: HTMLElement | null = null;
 let seriesTitleInput: HTMLInputElement | null = null;
 const knownSeries = new Set<string>(); // 本会话已保存注册的系列（客户端 SERIES 常量可能滞后）
+let seriesOptions: readonly string[] = SERIES; // 启动时从服务端拉取最新枚举（管理页新建后立即可选）
+const seriesMetaLive = new Map<string, { title: string; description: string }>();
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -193,6 +195,20 @@ function collectForm() {
   // seriesOrder 由自动编号维护，不从表单收集
 }
 
+/** 拉取服务端最新系列枚举 + 显示标题（管理页增删改后无需等重建即可选） */
+async function refreshSeriesOptions() {
+  try {
+    const res = await fetch("/admin/api/series");
+    if (!res.ok) return;
+    const data = await res.json();
+    seriesOptions = (data.series ?? []).map((s: any) => s.slug);
+    for (const s of data.series ?? []) {
+      seriesMetaLive.set(s.slug, { title: s.title ?? "", description: s.description ?? "" });
+      knownSeries.add(s.slug);
+    }
+  } catch {}
+}
+
 async function fetchListOnce(): Promise<any[]> {
   if (listCache) return listCache;
   const res = await fetch("/admin/api/list");
@@ -298,6 +314,7 @@ function renderForm() {
       el = sel;
     } else if (f.kind === "combo") {
       // 可选可输入：datalist 候选 + 自由输入新值（保存时同 commit 扩枚举）
+      const opts = f.key === "series" ? seriesOptions : (f.options ?? []);
       const inp = document.createElement("input");
       inp.type = "text";
       inp.setAttribute("list", `dl-${f.key}`);
@@ -305,9 +322,11 @@ function renderForm() {
       inp.value = cur ?? "";
       const dl = document.createElement("datalist");
       dl.id = `dl-${f.key}`;
-      for (const opt of f.options ?? []) {
+      for (const opt of opts) {
         const o = document.createElement("option");
         o.value = opt;
+        const metaTitle = f.key === "series" ? seriesMetaLive.get(opt)?.title : "";
+        if (metaTitle) o.label = metaTitle;
         dl.appendChild(o);
       }
       wrap.appendChild(dl);
@@ -341,7 +360,8 @@ function renderForm() {
       hint.className = "hint";
       const update = () => {
         const v = (el as HTMLInputElement).value.trim();
-        if (!v || (f.options ?? []).includes(v)) {
+        const opts = f.key === "series" ? seriesOptions : (f.options ?? []);
+        if (!v || opts.includes(v)) {
           hint.textContent = "";
           hint.classList.remove("err");
           return;
@@ -390,7 +410,7 @@ function renderForm() {
 function refreshSeriesTitleField() {
   if (!seriesTitleWrap) return;
   const v = String(state.fm.series ?? "").trim();
-  seriesTitleWrap.hidden = !(v && isValidSlug(v) && !SERIES.includes(v) && !knownSeries.has(v));
+  seriesTitleWrap.hidden = !(v && isValidSlug(v) && !seriesOptions.includes(v) && !knownSeries.has(v));
 }
 
 // ---------- 保存 / 删除 ----------
@@ -540,6 +560,7 @@ export async function bootEditor() {
   state.images.forEach((i) => URL.revokeObjectURL(i.blobUrl));
   state.images = [];
   listCache = null;
+  await refreshSeriesOptions();
   $("preview").innerHTML = "";
 
   const params = new URLSearchParams(location.search);
